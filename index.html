@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teach-Back Review | MedMasters Collaborative</title>
+<meta name="description" content="Private, in-browser transcription for faculty reviewing student Teach-Back videos. Recordings never leave your computer.">
+<meta name="theme-color" content="#0B1530">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230B1530'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h24' stroke='%23C9A14A' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Teach-Back">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to the transcript workspace</a>
+
+<header class="band" role="banner">
+  <div class="band-in">
+    <div class="brandline">
+      <p class="eyebrow">MedMasters Collaborative <span aria-hidden="true">·</span> Faculty tools</p>
+      <h1>Teach-Back <span class="accent">Review</span></h1>
+      <p class="lede">Turn student Teach-Back videos into timestamped, searchable, editable transcripts. Everything runs inside this browser. Student recordings and transcripts are never uploaded anywhere.</p>
+    </div>
+    <ul class="chips" aria-label="System status">
+      <li><span class="dot ok" aria-hidden="true"></span><span>Private: processed on this computer</span></li>
+      <li><span class="dot" id="engineDot" aria-hidden="true"></span><span id="engineChip">Checking graphics acceleration…</span></li>
+      <li><span class="dot" id="storageDot" aria-hidden="true"></span><span id="storageChip">Checking storage…</span></li>
+      <li id="installItem" hidden><button type="button" class="chip-btn" id="installBtn">Install as a desktop app</button></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+  <div class="layout">
+    <!-- LEFT COLUMN -->
+    <div class="col-left">
+      <section class="card" aria-labelledby="addTitle">
+        <p class="eyebrow-dark">Step 1</p>
+        <h2 id="addTitle">Add submissions</h2>
+        <div id="drop" class="drop">
+          <svg class="drop-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          <p class="drop-title">Drag student videos here</p>
+          <p class="drop-sub">MP4, MOV, WebM, M4A, MP3, WAV and other formats your browser can decode. Add as many as you like.</p>
+          <input id="fileInput" class="sr-file" type="file" multiple accept="video/*,audio/*,.mp4,.mov,.m4v,.webm,.mkv,.m4a,.mp3,.wav,.ogg,.oga,.flac,.aac">
+          <label for="fileInput" class="btn btn-primary">Choose files</label>
+        </div>
+
+        <details class="settings" id="settings">
+          <summary>Transcription settings</summary>
+          <div class="field">
+            <label for="modelSel">Speech model</label>
+            <select id="modelSel" aria-describedby="modelHelp"></select>
+            <p class="help" id="modelHelp"></p>
+          </div>
+          <div class="field">
+            <label for="deviceSel">Processor</label>
+            <select id="deviceSel" aria-describedby="deviceHelp">
+              <option value="auto">Automatic (graphics card when available)</option>
+              <option value="webgpu">Graphics card (WebGPU)</option>
+              <option value="wasm">Processor only (WebAssembly)</option>
+            </select>
+            <p class="help" id="deviceHelp">Automatic uses WebGPU when your browser supports it and falls back to WebAssembly.</p>
+          </div>
+          <div class="field">
+            <label for="extractSel">Audio extraction</label>
+            <select id="extractSel" aria-describedby="extractHelp">
+              <option value="auto">Automatic (browser decoder, FFmpeg backup)</option>
+              <option value="ffmpeg">Always use FFmpeg</option>
+            </select>
+            <p class="help" id="extractHelp">The browser decoder is fastest. FFmpeg is a backup for files the browser cannot open; it downloads about 31 MB the first time it is needed.</p>
+          </div>
+          <div class="field check">
+            <input type="checkbox" id="keepVideo" checked>
+            <label for="keepVideo">Keep a copy of each video in this browser so timestamps can replay it after a page reload</label>
+          </div>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="queueTitle">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow-dark">Step 2</p>
+            <h2 id="queueTitle">Queue</h2>
+          </div>
+          <p class="count" id="queueCount" aria-live="polite">No submissions</p>
+        </div>
+        <div class="queue-actions">
+          <button type="button" class="btn btn-primary" id="startBtn">Start transcribing</button>
+          <button type="button" class="btn" id="pauseBtn" disabled>Pause after this file</button>
+        </div>
+        <p class="overall" id="overall" aria-live="polite"></p>
+        <ol class="queue" id="queue" aria-label="Submissions"></ol>
+        <p class="empty" id="queueEmpty">Videos you add appear here and are processed one at a time, in order.</p>
+      </section>
+
+      <section class="card" aria-labelledby="dataTitle">
+        <p class="eyebrow-dark">Step 4</p>
+        <h2 id="dataTitle">Export and clean up</h2>
+        <div class="stack">
+          <button type="button" class="btn btn-primary" id="zipBtn" disabled>Download all transcripts (ZIP)</button>
+          <button type="button" class="btn btn-danger" id="clearBtn">Clear all student data</button>
+        </div>
+        <p class="help">The ZIP holds your corrected transcripts plus an <em>originals</em> folder with the untouched machine transcripts. Clearing removes every video, transcript and edit from this browser.</p>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="col-right" id="workspace" tabindex="-1">
+      <section class="card search-card" aria-labelledby="searchTitle" role="search">
+        <h2 id="searchTitle" class="h-small">Search transcripts</h2>
+        <div class="search-row">
+          <label for="searchInput" class="sr-only">Search words or phrases</label>
+          <input id="searchInput" type="search" placeholder="Search words or phrases, for example: tricuspid" autocomplete="off">
+          <div class="field inline">
+            <label for="scopeSel" class="sr-only">Search scope</label>
+            <select id="scopeSel">
+              <option value="all">All submissions</option>
+              <option value="one">Open submission only</option>
+            </select>
+          </div>
+        </div>
+        <p class="count" id="searchCount" aria-live="polite"></p>
+        <ul class="results" id="results" aria-label="Search results"></ul>
+      </section>
+
+      <section class="card viewer" aria-labelledby="viewerTitle">
+        <div id="viewerEmpty" class="viewer-empty">
+          <p class="eyebrow-dark">Step 3</p>
+          <h2 id="viewerTitle">Review a transcript</h2>
+          <p>Choose a finished submission from the queue. Click any timestamp to replay that moment of the original video. Type in any line to correct it; the machine transcript is preserved separately.</p>
+        </div>
+
+        <div id="viewerBody" hidden>
+          <div class="viewer-head">
+            <div>
+              <p class="eyebrow-dark" id="viewerMeta"></p>
+              <h2 id="viewerName" tabindex="-1"></h2>
+              <p class="help" id="viewerStats" aria-live="polite"></p>
+            </div>
+            <div class="toolbar" role="group" aria-label="Transcript actions">
+              <button type="button" class="btn btn-sm" id="copyBtn">Copy</button>
+              <button type="button" class="btn btn-sm" id="txtBtn">Download TXT</button>
+              <button type="button" class="btn btn-sm" id="origBtn">Download original</button>
+              <button type="button" class="btn btn-sm" id="revertAllBtn">Undo all edits</button>
+            </div>
+          </div>
+
+          <div class="viewtabs" role="group" aria-label="Which version to show">
+            <button type="button" class="tab" id="viewEdit" aria-pressed="true">Instructor version (editable)</button>
+            <button type="button" class="tab" id="viewOrig" aria-pressed="false">Original machine transcript</button>
+          </div>
+
+          <div class="player" id="player" hidden>
+            <video id="video" controls preload="metadata" playsinline aria-label="Original submission video"></video>
+            <div class="player-bar">
+              <p id="playerNote" class="help" aria-live="polite"></p>
+              <button type="button" class="btn btn-sm" id="closePlayer">Close video</button>
+            </div>
+            <div id="reattach" class="reattach" hidden>
+              <p>This video is not stored in the browser. Choose the same file again to replay it.</p>
+              <input type="file" id="reattachInput" class="sr-file" accept="video/*,audio/*">
+              <label for="reattachInput" class="btn btn-sm">Choose the video file</label>
+            </div>
+          </div>
+
+          <ol class="segments" id="segments" aria-label="Transcript lines"></ol>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="foot">
+  <p>Teach-Back Review runs speech recognition with OpenAI Whisper models through Transformers.js. The first run downloads the selected model (about 40 MB to 600 MB) from Hugging Face, and the browser caches it. Audio, video and transcripts stay on this device.</p>
+  <p>MedMasters Collaborative, LLC</p>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="clearDlg" aria-labelledby="clearDlgTitle" aria-describedby="clearDlgText">
+  <h2 id="clearDlgTitle">Clear all student data?</h2>
+  <p id="clearDlgText">This permanently deletes every video, transcript and instructor edit stored by Teach-Back Review in this browser. Download the ZIP first if you need the transcripts. Downloaded speech models are kept, so the next batch starts quickly.</p>
+  <div class="dlg-actions">
+    <button type="button" class="btn" id="clearCancel">Keep my data</button>
+    <button type="button" class="btn btn-danger" id="clearConfirm">Delete everything</button>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+
+<!-- iframe height sender (Kajabi / LMS embeds) -->
+<script>
+(function () {
+  var id = 'teach-back-review';
+  function send() {
+    var h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    try { window.parent.postMessage({ id: id, type: 'iframe-height', height: h }, '*'); } catch (e) {}
+  }
+  if ('ResizeObserver' in window) { new ResizeObserver(send).observe(document.documentElement); }
+  window.addEventListener('load', send);
+  window.addEventListener('resize', send);
+  send();
+})();
+</script>
+</body>
+</html>

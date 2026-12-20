@@ -1,0 +1,33 @@
+{
+  "name": "Teach-Back Review",
+  "short_name": "Teach-Back",
+  "description": "Private, on-device transcription for student Teach-Back videos. MedMasters Collaborative.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAFAF9",
+  "theme_color": "#0B1530",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "video/mp4": [".mp4", ".m4v"],
+        "video/quicktime": [".mov"],
+        "video/webm": [".webm"],
+        "video/x-matroska": [".mkv"],
+        "audio/mp4": [".m4a"],
+        "audio/mpeg": [".mp3"],
+        "audio/wav": [".wav"]
+      },
+      "launch_type": "single-client"
+    }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" },
+  "categories": ["education", "productivity"]
+}
