@@ -168,7 +168,7 @@ export function freshGrade(q, rubric) {
   return {
     code: q ? q.code : '', mark: q ? q.points.map(() => null) : [], manual: q ? q.points.map(() => false) : [],
     errs: [], draw: 'all', zero: rubric.zeroRules.map(() => false), cmt: [null, null, null, null], cmtEdited: [false, false, false, false],
-    overall: '', overallAuto: '', overallEdited: false, replies: {}, showAnswer: true, notes: [], showPts: true, total: null,
+    overall: '', overallAuto: '', overallEdited: false, replies: {}, showAnswer: false, notes: [], showPts: true, total: null,
   };
 }
 export const val = (m) => (m === 'y' || m === 'auto' ? 1 : m === 'h' ? 0.5 : 0);
@@ -309,6 +309,39 @@ export function overallDraft(q, g, rubric, ev, remarks, fmt) {
   return paras.join('\n\n');
 }
 
+/* ---------- what full credit looks like, section by section, in plain words ---------- */
+const IONS = [[/\bNa\+/g, 'sodium (Na+)'], [/\bK\+/g, 'potassium (K+)'], [/\bCa2\+/g, 'calcium (Ca2+)'], [/\bCl-/g, 'chloride (Cl-)'], [/\bH\+/g, 'hydrogen ions (H+)'], [/\bHCO3-/g, 'bicarbonate (HCO3-)']];
+function friendly(t) {
+  t = String(t).trim().replace(/\.$/, '');
+  const i = t.indexOf(':');
+  if (i > 0 && i < 45) t = t.slice(0, i) + ', meaning ' + lc(t.slice(i + 1).trim());   // "Funny current: HCN..." -> "Funny current, meaning HCN..."
+  t = t.replace(/;\s*/g, ', and ');
+  for (const [re, to] of IONS) { let first = true; t = t.replace(re, (m) => (first ? ((first = false), to) : m)); }
+  return t[0].toUpperCase() + t.slice(1) + '.';
+}
+const ORDER = ['First', 'Next', 'Then', 'After that', 'Also'];
+export function fullCredit(q, rubric, items) {
+  const names = rubric.sections[q.part] || rubric.sections.Lecture;
+  const W = rubric.points;
+  const out = [];
+  for (let r = 0; r < 4; r++) {
+    if (!W[r]) continue;
+    const head = names[r] + ' (' + W[r] + ' points)';
+    if (r === 3) { out.push({ head, text: 'Draw on the whiteboard the whole time you teach. Build the diagram step by step as you explain each part, so the drawing and your words tell the same story.' }); continue; }
+    const list = items[r] || [];
+    if (!list.length) { out.push({ head, text: 'Use the key ideas in the other sections, and as you explain them, ' + TIPS[r] + '.' }); continue; }
+    const steps = list.map((n, k) => {
+      const f = friendly(q.points[n].text);
+      if (list.length === 1) return f;
+      const w = k === list.length - 1 ? 'Finally' : ORDER[Math.min(k, ORDER.length - 1)];
+      return w + ', ' + (/^[A-Z][a-z]/.test(f) ? f[0].toLowerCase() + f.slice(1) : f);
+    });
+    const lead = r === 2 ? 'To get every point here, work the problem through to the end without any incorrect statements:' : 'To get every point here, explain these ideas in this order:';
+    out.push({ head, text: lead + ' ' + steps.join(' ') });
+  }
+  return out;
+}
+
 /* ---------- feedback report ---------- */
 export function report(q, g, rubric) {
   const { sc, items, total, max } = scores(q, g, rubric);
@@ -320,7 +353,7 @@ export function report(q, g, rubric) {
     const cmt = g.cmtEdited[r] ? g.cmt[r] : autoComment(q, g, r, items[r] || []);
     return { name, pts: sc[r], max: rubric.points[r], lines, cmt: (cmt || '').trim() };
   });
-  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, fullCredit: g.showAnswer === false ? [] : q.points.map((p) => p.text.replace(/\.$/, '')).concat(rubric.points[3] > 0 ? ['Teach it while drawing on the whiteboard the whole time'] : []), overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
+  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, fullCredit: g.showAnswer !== true ? [] : fullCredit(q, rubric, items), overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
 }
 const SYM = { y: '✓', h: '½', n: '✗' };
 export function reportText(R) {
@@ -332,7 +365,7 @@ export function reportText(R) {
     if (s.cmt) t += '  Comment: ' + s.cmt + '\n';
   });
   if (R.overall) t += '\n' + R.overall + '\n';
-  if (R.fullCredit && R.fullCredit.length) t += '\nWhat a full-credit answer includes:\n' + R.fullCredit.map((x, i) => '  ' + (i + 1) + '. ' + x + '\n').join('');
+  if (R.fullCredit && R.fullCredit.length) t += '\nWhat a full-credit Teach-Back looks like\n' + R.fullCredit.map((x) => '\n' + x.head + '\n' + x.text + '\n').join('');
   return t + (R.signature ? '\n' + R.signature : '');
 }
 
@@ -385,7 +418,7 @@ export async function reportPDF(R, course) {
     if (s.cmt) { y += 2; para('Comment: ' + s.cmt, 10.5, 'normal'); }
   });
   if (R.overall) { y += 4; R.overall.split(/\n\s*\n/).forEach((p) => { y += 8; para(p, 11, 'normal'); }); }
-  if (R.fullCredit && R.fullCredit.length) { y += 14; para('What a full-credit answer includes:', 11, 'bold'); R.fullCredit.forEach((x, i) => { y += 2; para((i + 1) + '. ' + x, 10.5, 'normal', 14); }); }
+  if (R.fullCredit && R.fullCredit.length) { y += 14; para('What a full-credit Teach-Back looks like', 12, 'bold'); R.fullCredit.forEach((x) => { y += 6; para(x.head, 10.5, 'bold'); para(x.text, 10.5, 'normal'); }); }
   if (R.signature) { y += 14; para(R.signature, 11, 'bold'); }
   return doc.output('blob');
 }

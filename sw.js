@@ -1,6 +1,6 @@
 // Teach-Back Review service worker: makes the installed app open and work offline.
 // It caches only the app's own files and public library/font files. It never caches or sends student media.
-const VERSION = 'tbr-v7';
+const VERSION = 'tbr-v8';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './js/app.js', './js/grade-ui.js', './js/grading.js', './js/audio.js', './js/models.js', './js/store.js', './js/zip.js', './js/transcriber.worker.js',
