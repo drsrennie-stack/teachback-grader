@@ -1,13 +1,13 @@
 {
   "name": "Teach-Back Review",
   "short_name": "Teach-Back",
-  "description": "Private, on-device transcription for student Teach-Back videos. MedMasters Collaborative.",
+  "description": "Private, on-device transcription for student Teach-Back videos. Launch Studio by MedMasters.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FAFAF9",
-  "theme_color": "#0B1530",
+  "background_color": "#141416",
+  "theme_color": "#141416",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

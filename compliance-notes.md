@@ -4,7 +4,7 @@
 
 - Project: Teach-Back Review, MedMasters Collaborative faculty tool (browser-based transcription for student Teach-Back videos)
 - Files covered: `index.html`, `manifest.webmanifest`, `sw.js`, `css/app.css`, `js/app.js`, `js/transcriber.worker.js`, `js/audio.js`, `js/models.js`, `js/store.js`, `js/zip.js`, `js/grading.js`, `js/grade-ui.js`
-- Date: December 19, 2026 (grading panel added December 20, 2026)
+- Date: December 19, 2026 (grading panel and Launch Studio skin added December 20, 2026)
 
 ## 2. WCAG version and level achieved per criterion
 
@@ -20,7 +20,7 @@ Target: WCAG 2.2 AA everywhere, AAA for text contrast.
 | 1.4.3 / 1.4.6 Contrast (text) | AAA | Every text pair is 7:1 or higher (table below). |
 | 1.4.4 Resize text | AA | Relative layout and no fixed-height text containers. Browser zoom to 200% still to be spot-checked by a person. |
 | 1.4.10 Reflow | AA | Single column below 980 px; tested at 390 px wide with no horizontal scrolling. |
-| 1.4.11 Non-text contrast | AA | Input and dropzone borders 4.13:1, focus rings 7.46:1 and higher, progress fill 6.12:1. |
+| 1.4.11 Non-text contrast | AA | Input and button borders 4.99:1, dropzone border and focus ring 8.86:1, progress fill vs track 6.16:1. |
 | 1.4.12 Text spacing | AA | No clipped text containers; textareas grow with content. |
 | 1.4.13 Content on hover or focus | AA | No hover-only content. |
 | 2.1.1 Keyboard | AA | All controls are native buttons, inputs, selects, details/summary and textareas. File picking works by keyboard through the labeled file input. |
@@ -48,27 +48,27 @@ Target: WCAG 2.2 AA everywhere, AAA for text contrast.
 
 | Text and background | Ratio | Result |
 |---|---|---|
-| Body text #141B2D on white | 17.15:1 | AAA pass |
-| Navy headings #0B1530 on white | 18.04:1 | AAA pass |
-| Help text #4A5366 on white | 7.72:1 | AAA pass |
-| Help text #4A5366 on page #FAFAF9 | 7.39:1 | AAA pass |
-| Finished queue status #3A4252 on tint #EDF1F3 | 8.88:1 | AAA pass |
-| Navy on tint #EDF1F3 | 15.87:1 | AAA pass |
-| Oxblood #8B3A2E on white (eyebrows, timestamps, links) | 7.66:1 | AAA pass |
-| Oxblood on hover tint #FBF6F4 | 7.14:1 | AAA pass |
+| Headings and wordmark #FAFAF9 on page #141416 | 17.62:1 | AAA pass |
+| Body text #E4E4E8 on panel #202024 | 12.80:1 | AAA pass |
+| Body text #E4E4E8 on panel top #26262B | 11.88:1 | AAA pass |
+| Help text #B4B4BB on panel #202024 | 7.88:1 | AAA pass |
+| Champagne #D9BC82 eyebrows, timestamps, links, scores on panel #202024 | 8.86:1 | AAA pass |
+| Champagne on field #18181B | 9.67:1 | AAA pass |
+| Input text #FAFAF9 on field #18181B | 16.96:1 | AAA pass |
+| Placeholder #ABABB3 on field #18181B | 7.77:1 | AAA pass |
+| Warm accent #F0A08E (danger button, errors, undo links) on panel #202024 | 7.83:1 | AAA pass |
+| Warm accent #F0A08E on panel top #26262B | 7.26:1 | AAA pass |
+| Warm accent #F0A08E on field #18181B | 8.54:1 | AAA pass |
 | White on oxblood button #8B3A2E | 7.66:1 | AAA pass |
-| White on oxblood hover #6F2D23 | 10.12:1 | AAA pass |
-| Gold eyebrow #C9A14A on navy #0B1530 | 7.46:1 | AAA pass |
-| Gold title accent #D9BC82 on navy | 9.85:1 | AAA pass |
-| Header text #D7DBE6 on navy | 13.03:1 | AAA pass |
-| Status chip text #E6E9F0 on navy | 14.84:1 | AAA pass |
-| Ink on search highlight #F3E3B8 | 13.47:1 | AAA pass |
-| Ink on corrected line #F7F8FA | 16.14:1 | AAA pass |
-| White toast text on navy | 18.04:1 | AAA pass |
-| Non-text: input and dropzone borders #767D8C on white | 4.13:1 | AA pass (3:1 needed) |
-| Non-text: progress fill vs track | 6.12:1 | AA pass |
+| Metal button text #1B1B1D on darkest metal stop #B4B4BA | 8.34:1 | AAA pass |
+| Dark text #141416 on champagne (selected mark, badge, search highlight) | 10.05:1 | AAA pass |
+| Toast #141416 on #FAFAF9 | 17.62:1 | AAA pass |
+| Non-text: input and button borders #8E8E96 on panel #202024 | 4.99:1 | AA pass (3:1 needed) |
+| Non-text: dropzone dashed border #D9BC82 on panel | 8.86:1 | AA pass (3:1 needed) |
+| Non-text: focus ring #D9BC82 on panel | 8.86:1 | AA pass (3:1 needed) |
+| Non-text: progress fill #D9BC82 vs track #3A3A41 | 6.16:1 | AA pass (3:1 needed) |
 
-New pairs in the Grade tab: white on navy #0B1530 (selected mark) 18.04:1; oxblood #8B3A2E score and section points on white 7.66:1; navy on white (unselected mark labels) 18.04:1; unselected mark border #767D8C on white 4.13:1. All reuse pairs audited in the table above.
+Launch Studio skin applied December 20, 2026 (charcoal, graphite panels, oxblood, champagne, brushed metal). All ratios above computed with the WCAG relative luminance formula. Grade tab pairs (selected marks, section points, Heard badge) reuse the champagne pairs above.
 
 Disabled buttons are exempt from contrast requirements and are also marked disabled for assistive technology.
 
