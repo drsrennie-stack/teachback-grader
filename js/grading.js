@@ -193,25 +193,53 @@ export function scores(q, g, rubric) {
   return { sc: sc.map(r1), items, total, max: W.reduce((a, b) => a + b, 0) };
 }
 
+/* ---------- turning key points and rubric wording into "you" sentences ---------- */
+const VERBS = { names: ['named', 'name'], says: ['said', 'say'], explains: ['explained', 'explain'], gives: ['gave', 'give'], lists: ['listed', 'list'], identifies: ['identified', 'identify'], describes: ['described', 'describe'], states: ['stated', 'state'], connects: ['connected', 'connect'], links: ['linked', 'link'], predicts: ['predicted', 'predict'], uses: ['used', 'use'], compares: ['compared', 'compare'], interprets: ['interpreted', 'interpret'], calculates: ['calculated', 'calculate'], shows: ['showed', 'show'], recognizes: ['recognized', 'recognize'], relates: ['related', 'relate'], gets: ['got', 'get'], draws: ['drew', 'draw'], finishes: ['finished', 'finish'], defines: ['defined', 'define'], traces: ['traced', 'trace'], applies: ['applied', 'apply'], includes: ['included', 'include'], mentions: ['mentioned', 'mention'], walks: ['walked', 'walk'] };
+const VERB_RE = new RegExp('\\b(' + Object.keys(VERBS).join('|') + ')\\b', 'gi');
+const lc1 = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+const tidy = (t) => String(t).trim().replace(/\s*\((any|at least|either|one of|both)\b[^)]*\)/gi, '').replace(/\.$/, '');
+const startsWithVerb = (t) => Object.prototype.hasOwnProperty.call(VERBS, t.split(/\s+/)[0].toLowerCase());
+const verbs = (t, k) => t.replace(VERB_RE, (m) => VERBS[m.toLowerCase()][k]);
+/** "you named two fixes" / "you explained preload" / "you explained that venous return rises" */
+export function youDid(text) {
+  const t = tidy(text);
+  if (startsWithVerb(t)) return 'you ' + lc1(verbs(t, 0));
+  const i = t.indexOf(':');
+  if (i > 0 && i < 45) return 'you explained ' + lc1(t.slice(0, i).trim());
+  return 'you explained that ' + lc1(t);
+}
+/** "name two fixes" / "explain preload" / "explain that venous return rises" */
+export function youNeed(text) {
+  const t = tidy(text);
+  if (startsWithVerb(t)) return lc1(verbs(t, 1));
+  const i = t.indexOf(':');
+  if (i > 0 && i < 45) return 'explain ' + lc1(t.slice(0, i).trim());
+  return 'explain that ' + lc1(t);
+}
+const secDid = (name) => { const t = tidy(name); const i = t.indexOf(':'); return lc1(verbs(i > 0 ? t.slice(0, i) : t, 0)); };
+
 /* ---------- comments in plain student language ---------- */
 export function autoComment(q, g, row, items) {
-  if (row === 3) return g.draw === 'all' ? 'You drew on the whiteboard as you taught.' : g.draw === 'some' ? 'You drew for part of your explanation. Keep drawing the whole way through.' : 'No drawing was seen while you taught.';
-  const list = items.length ? items : q.points.map((p, n) => n);
+  if (row === 3) return g.draw === 'all' ? 'Full credit. You drew the whole time you taught.' : g.draw === 'some' ? 'You drew for part of the time. Keep drawing the whole way through; it is part of the grade.' : 'No drawing was seen. Drawing on the whiteboard while you teach is part of the grade.';
+  const own = items.length > 0;
+  const list = own ? items : q.points.map((p, n) => n);
   const got = list.filter((n) => val(g.mark[n]) === 1), part = list.filter((n) => g.mark[n] === 'h'), miss = list.filter((n) => val(g.mark[n]) === 0);
-  const name = (n) => { const t = q.points[n].text.replace(/\.$/, ''); return /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; };
-  let out = '';
-  if (!miss.length && !part.length) out = 'You covered this part fully.';
-  else if (!got.length && !part.length) out = g.showPts ? 'This part was missing. A full answer covers: ' + list.map(name).join('; ') + '.' : 'This part was missing. Review this section of the unit.';
-  else if (g.showPts) {
-    out = (got.length ? 'You explained: ' + got.map(name).join('; ') + '. ' : '') +
-      (part.length ? 'Started but not finished: ' + part.map(name).join('; ') + '. ' : '') +
-      (miss.length ? 'Missing: ' + miss.map(name).join('; ') + '.' : '');
-  } else out = 'You covered part of this. ' + (miss.length + part.length) + ' of ' + list.length + ' points were missing or incomplete.';
-  if (row === 2 && g.errs.length) {
-    const e = (g.errs.length === 1 ? 'one statement was not correct: ' : 'these statements were not correct: ') + g.errs.map((x) => x.replace(/\.$/, '')).join('; ') + '.';
-    out = out === 'You covered this part fully.' ? 'You finished the problem, but ' + e : out + ' ' + e[0].toUpperCase() + e.slice(1);
+  const errs = row === 2 ? g.errs.length : 0;
+  const bits = [];
+  if (!own) {
+    bits.push(!miss.length && !part.length ? 'Full credit.' : 'This part is scored across your whole answer, so the ideas you missed below cost points here too.');
+  } else if (!miss.length && !part.length) {
+    bits.push(errs ? 'You covered every key idea here.' : 'Full credit. Nicely done.');
+  } else if (!got.length && !part.length) {
+    bits.push('This part was missing. Review it before your next Teach-Back.');
+  } else {
+    if (!g.showPts) bits.push('You covered ' + got.length + ' of ' + list.length + ' key ideas here.');
+    else bits.push(got.length ? 'Good start.' : 'You have the beginning of this.');
+    if (part.length) bits.push('A half-finished idea earns half credit, so carry each step through to its result.');
+    if (miss.length) bits.push(miss.length === 1 ? 'Review the idea you missed before your next Teach-Back.' : 'Review the ideas you missed before your next Teach-Back.');
   }
-  return out.trim();
+  if (errs) bits.push(errs === 1 ? 'One statement was not correct, and each one takes off a point. Check each fact as you teach.' : errs + ' statements were not correct, and each one takes off a point. Check each fact as you teach.');
+  return bits.join(' ');
 }
 
 /* ---------- personal overall comment ---------- */
@@ -222,6 +250,7 @@ const TIPS = [
   'keep drawing on the whiteboard the whole time you teach',
 ];
 const lc = (t) => { t = String(t).trim().replace(/\.$/, ''); return /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; };
+const listAnd = (a) => a.length < 2 ? (a[0] || '') : a.length === 2 ? a[0] + ' and ' + a[1] : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
 const listJoin = (a) => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join('; ') + '; and ' + a[a.length - 1];
 const clip = (t, n = 150) => { t = String(t).trim(); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
 
@@ -265,46 +294,23 @@ export function overallDraft(q, g, rubric, ev, remarks, fmt) {
     return paras.join('\n\n');
   }
   const all = q.points.map((p, n) => n);
-  const got = all.filter((n) => val(g.mark[n]) === 1);
-  // what went well
-  const well = [];
-  const quoted = got.find((n) => ev[n] && ev[n].line && ev[n].line.s != null);
-  if (quoted != null) well.push('At ' + fmt(ev[quoted].line.s) + ' you said, "' + clip(bestSentence(ev[quoted].line.text, ev[quoted].terms)) + '" That was a clear explanation of ' + label(q.points[quoted].text) + '.');
-  const fullSecs = [0, 1, 2].filter((r) => W[r] > 0 && sc[r] >= W[r]).map((r) => lc(names[r]));
-  if (fullSecs.length) well.push('You earned full points for: ' + listJoin(fullSecs) + '.');
-  else if (got.length && g.showPts) {
-    const others = got.filter((n) => n !== quoted).map((n) => label(q.points[n].text));
-    if (others.length) well.push('You also explained ' + listJoin(others.slice(0, 3)) + '.');
-  }
-  if (g.draw === 'all') well.push('You drew on the whiteboard the whole time you taught.');
-  if (well.length) paras.push('What you did well: ' + well.join(' '));
-  // where points were lost
-  const lost = [];
-  const r5 = (x) => Math.round(x * 2) / 2;
-  for (let r = 0; r < 4; r++) {
-    const off = r5(W[r] - sc[r]);
-    if (off <= 0) continue;
-    const why = [];
-    if (r < 3) {
-      const list = items[r].length ? items[r] : all;
-      const miss = list.filter((n) => val(g.mark[n]) === 0), part = list.filter((n) => g.mark[n] === 'h');
-      if (g.showPts) {
-        if (miss.length) why.push('missing ' + listJoin(miss.map((n) => lc(q.points[n].text))));
-        if (part.length) why.push('started but did not finish ' + listJoin(part.map((n) => lc(q.points[n].text))));
-      } else if (miss.length + part.length) why.push((miss.length + part.length) + ' of ' + list.length + ' key points were missing or incomplete');
-      if (r === 2 && g.errs.length) why.push(g.errs.length === 1 ? 'one incorrect statement (' + g.errs[0].replace(/\.$/, '') + ')' : g.errs.length + ' incorrect statements (' + g.errs.map((x) => x.replace(/\.$/, '')).join('; ') + ')');
-    } else why.push(g.draw === 'some' ? 'you drew for only part of the time' : 'no drawing was seen');
-    const reason = why.join('; ');
-    const same = lost.find((x) => x.reason === reason);
-    if (same) same.heads.push(names[r] + ' (' + off + (off === 1 ? ' point' : ' points') + ')');
-    else lost.push({ reason, heads: [names[r] + ' (' + off + (off === 1 ? ' point' : ' points') + ')'] });
-  }
-  if (lost.length) paras.push('Where you lost points:\n' + lost.map((x) => '- ' + x.heads.join(' and ') + ': ' + x.reason + '.').join('\n'));
-  // what needs the most attention
+  const got = all.filter((n) => val(g.mark[n]) === 1).length;
+  const total = r5(sc.reduce((a, b) => a + b, 0)), max = W.reduce((a, b) => a + b, 0);
+  const pct = max ? total / max : 0;
   const frac = [0, 1, 2, 3].map((r) => (W[r] ? sc[r] / W[r] : 1));
-  const worst = frac.indexOf(Math.min(...frac));
-  if (frac[worst] < 1) paras.push('What needs the most attention: ' + lc(names[worst]) + '. Next time, ' + TIPS[worst] + '.');
-  else paras.push('This was a complete Teach-Back. Keep teaching it this way.');
+  const full = [0, 1, 2, 3].filter((r) => W[r] && frac[r] >= 1);
+  if (full.length === 4) {
+    paras.push('Full credit on every part of the rubric. You explained the key ideas clearly, in order, and you drew the whole time. Keep teaching it this way.');
+  } else {
+    const open = pct >= 0.9 ? 'This is a strong Teach-Back.' : pct >= 0.75 ? 'This is a solid Teach-Back.' : pct >= 0.5 ? 'You have a good start here, but some key ideas are missing.' : 'This Teach-Back is missing several key ideas, but the problems are fixable.';
+    const p1 = [open, 'You explained ' + got + ' of ' + all.length + ' key ideas fully.'];
+    if (full.length) p1.push('You earned full credit in ' + listAnd(full.map((r) => 'Section ' + (r + 1) + ' (you ' + secDid(names[r]) + ')')) + '.');
+    paras.push(p1.join(' '));
+    const lossBy = [0, 1, 2, 3].map((r) => W[r] - sc[r]);
+    const worst = lossBy.indexOf(Math.max(...lossBy));
+    const ask = lc1(verbs(tidy(names[worst]).split(':')[0], 1));
+    paras.push('You lost the most points in Section ' + (worst + 1) + ', which asks you to ' + ask + '. For your next Teach-Back, ' + TIPS[worst] + '. ' + (pct >= 0.75 ? 'You are close to full credit.' : 'With these changes, your next Teach-Back can score much higher.') + ' The best way to prepare is to study the material until you understand it well enough to teach it, not to practice an answer to one question.');
+  }
   if (replyText) paras.push(replyText);
   return paras.join('\n\n');
 }
@@ -346,20 +352,15 @@ export function fullCredit(q, rubric, items) {
 export function creditGuide(q, g, rubric, items) {
   const names = rubric.sections[q.part] || rubric.sections.Lecture;
   const W = rubric.points;
+  const { sc } = scores(q, g, rubric);
   const out = [];
   for (let r = 0; r < 4; r++) {
-    if (!W[r]) continue;
-    const head = names[r] + ' (' + W[r] + ' points)';
-    if (r === 3) { out.push({ head, text: 'Draw on the whiteboard the whole time you teach. Build the diagram step by step as you explain, so the drawing and your words tell the same story.' }); continue; }
+    if (!W[r] || sc[r] >= W[r]) continue;
+    const head = 'Section ' + (r + 1) + ': ' + names[r];
+    if (r === 3) { out.push({ head, text: 'Draw on the whiteboard the whole time you teach, building the diagram as you explain each step.' }); continue; }
     const list = items[r] || [];
-    if (!list.length) { out.push({ head, text: 'To earn every point, ' + TIPS[r] + '.' }); continue; }
-    const got = list.filter((n) => val(g.mark[n]) === 1).length, part = list.filter((n) => g.mark[n] === 'h').length;
-    const need = list.length === 1 ? 'one key idea' : list.length + ' key ideas';
-    let t = 'A full-credit answer covers ' + need + ' here' + (r === 1 && list.length > 1 ? ', explained in order' : '') + (r === 2 ? ', worked through to the end with no incorrect statements' : '') + '. ';
-    t += got === list.length ? (list.length === 1 ? 'You covered it.' : 'You covered all of them.') : 'You covered ' + got + ' of ' + list.length + (part ? ' fully and started ' + part + ' more' : '') + '.';
-    const topics = list.filter((n) => val(g.mark[n]) < 1).map((n) => { const x = q.points[n].text, i = x.indexOf(':'); return i > 0 && i < 45 ? x.slice(0, i).trim() : null; }).filter(Boolean);
-    if (topics.length) t += ' Go back over: ' + topics.join('; ') + '.';
-    if (got < list.length) t += ' To earn every point, ' + TIPS[r] + '.';
+    let t = list.length ? 'A full-credit answer covers ' + (list.length === 1 ? 'one key idea' : list.length + ' key ideas') + ' here' + (r === 2 ? ', with no incorrect statements' : '') + '. ' : '';
+    t += TIPS[r][0].toUpperCase() + TIPS[r].slice(1) + '.';
     out.push({ head, text: t });
   }
   return out;
@@ -371,24 +372,29 @@ export function report(q, g, rubric) {
   const rows = rubric.sections[q.part] || rubric.sections.Lecture;
   const secs = rows.map((name, r) => {
     const lines = [];
-    if (r < 3 && g.showPts) (items[r] || []).forEach((n) => { const m = g.mark[n]; lines.push({ sym: val(m) === 1 ? 'y' : m === 'h' ? 'h' : 'n', text: q.points[n].text }); });
-    if (r === 3) lines.push({ sym: g.draw === 'all' ? 'y' : g.draw === 'some' ? 'h' : 'n', text: g.draw === 'all' ? 'Drew while teaching' : g.draw === 'some' ? 'Drew for part of the time' : 'No drawing seen' });
+    if (r < 3 && g.showPts) (items[r] || []).forEach((n) => { const m = g.mark[n]; lines.push({ sym: val(m) === 1 ? 'y' : m === 'h' ? 'h' : 'n', text: tidy(q.points[n].text) }); });
+    if (r === 2) g.errs.forEach((x) => lines.push({ sym: 'x', text: x.replace(/\.$/, '') }));
+    if (r === 3) lines.push({ sym: g.draw === 'all' ? 'y' : g.draw === 'some' ? 'h' : 'n', text: g.draw === 'all' ? 'Drew the whole time you taught' : g.draw === 'some' ? 'Drew for part of the time' : 'No drawing seen' });
     const cmt = g.cmtEdited[r] ? g.cmt[r] : autoComment(q, g, r, items[r] || []);
     return { name, pts: sc[r], max: rubric.points[r], lines, cmt: (cmt || '').trim() };
   });
   return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, fullCredit: g.showAnswer === true ? fullCredit(q, rubric, items) : [], guide: g.showGuide === false ? [] : creditGuide(q, g, rubric, items), overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
 }
-const SYM = { y: '✓', h: '½', n: '✗' };
+const SYM = { y: '✓', h: '½', n: '✗', x: '✗' };
+export const GROUPS = [['y', 'Earned credit'], ['h', 'Half credit'], ['n', 'Missed'], ['x', 'Not correct (1 point off each)']];
 export function reportText(R) {
   let t = R.unit + ', ' + R.title + '\nScore: ' + R.total + ' / ' + R.max + '\n';
   if (R.zero.length) t += 'This Teach-Back earns a zero: ' + R.zero.join('; ').toLowerCase() + '.\n';
-  R.secs.forEach((s) => {
-    t += '\n' + s.name + ': ' + s.pts + ' / ' + s.max + '\n';
-    s.lines.forEach((l) => { t += '  ' + SYM[l.sym] + ' ' + l.text + '\n'; });
-    if (s.cmt) t += '  Comment: ' + s.cmt + '\n';
-  });
   if (R.overall) t += '\n' + R.overall + '\n';
-  if (R.guide && R.guide.length) t += '\nWhat earns full credit\n' + R.guide.map((x) => '\n' + x.head + '\n' + x.text + '\n').join('');
+  R.secs.forEach((s, i) => {
+    t += '\nSection ' + (i + 1) + '. ' + s.name + ': ' + s.pts + ' / ' + s.max + '\n';
+    GROUPS.forEach(([k, label]) => {
+      const L = s.lines.filter((l) => l.sym === k);
+      if (L.length) t += label + ':\n' + L.map((l) => '  ' + SYM[k] + ' ' + l.text + '\n').join('');
+    });
+    if (s.cmt) t += s.cmt + '\n';
+  });
+  if (R.guide && R.guide.length) t += '\nHow to earn full credit next time\n' + R.guide.map((x) => x.head + '\n  ' + x.text + '\n').join('');
   if (R.fullCredit && R.fullCredit.length) t += '\nWhat a full-credit Teach-Back looks like\n' + R.fullCredit.map((x) => '\n' + x.head + '\n' + x.text + '\n').join('');
   return t + (R.signature ? '\n' + R.signature : '');
 }
@@ -427,22 +433,28 @@ export async function reportPDF(R, course) {
   if (R.q) { para('Question: ' + R.q, 10, 'normal'); y += 6; }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(22); need(30); doc.text('Score: ' + R.total + ' / ' + R.max, M, y + 6); y += 24;
   if (R.zero.length) para('This Teach-Back earns a zero: ' + R.zero.join('; ').toLowerCase() + '.', 11, 'bold');
-  R.secs.forEach((s) => {
-    y += 10; need(40); doc.setLineWidth(0.5); doc.setDrawColor(150); doc.line(M, y - 10, M + Wd, y - 10);
+  if (R.overall) { R.overall.split(/\n\s*\n/).forEach((p) => { y += 6; para(p, 11, 'normal'); }); }
+  R.secs.forEach((s, i) => {
+    y += 18; need(40); doc.setLineWidth(0.5); doc.setDrawColor(150); doc.line(M, y - 12, M + Wd, y - 12);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-    const head = doc.splitTextToSize(ascii(s.name), Wd - 70);
-    head.forEach((l, i) => { need(16); doc.text(l, M, y); if (i === 0) doc.text(s.pts + ' / ' + s.max, M + Wd, y, { align: 'right' }); y += 16; });
-    s.lines.forEach((l) => {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
-      const L = doc.splitTextToSize(ascii(l.text), Wd - 20);
-      need(L.length * 14 + 2); icon(doc, l.sym, M, y);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
-      L.forEach((t) => { doc.text(t, M + 18, y); y += 14; });
+    const head = doc.splitTextToSize(ascii('Section ' + (i + 1) + '. ' + s.name), Wd - 70);
+    head.forEach((l, k) => { need(16); doc.text(l, M, y); if (k === 0) doc.text(s.pts + ' / ' + s.max, M + Wd, y, { align: 'right' }); y += 16; });
+    GROUPS.forEach(([key, label]) => {
+      const L0 = s.lines.filter((l) => l.sym === key);
+      if (!L0.length) return;
+      para(label, 10, 'bold'); y += 1;
+      L0.forEach((l) => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+        const L = doc.splitTextToSize(ascii(l.text), Wd - 20);
+        need(L.length * 14 + 2); icon(doc, l.sym === 'x' ? 'n' : l.sym, M, y);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+        L.forEach((t) => { doc.text(t, M + 18, y); y += 14; });
+      });
+      y += 3;
     });
-    if (s.cmt) { y += 2; para('Comment: ' + s.cmt, 10.5, 'normal'); }
+    if (s.cmt) { y += 2; para(s.cmt, 10.5, 'italic'); }
   });
-  if (R.overall) { y += 4; R.overall.split(/\n\s*\n/).forEach((p) => { y += 8; para(p, 11, 'normal'); }); }
-  if (R.guide && R.guide.length) { y += 14; para('What earns full credit', 12, 'bold'); R.guide.forEach((x) => { y += 6; para(x.head, 10.5, 'bold'); para(x.text, 10.5, 'normal'); }); }
+  if (R.guide && R.guide.length) { y += 16; para('How to earn full credit next time', 12, 'bold'); R.guide.forEach((x) => { y += 4; para(x.head, 10.5, 'bold'); para(x.text, 10.5, 'normal'); }); }
   if (R.fullCredit && R.fullCredit.length) { y += 14; para('What a full-credit Teach-Back looks like', 12, 'bold'); R.fullCredit.forEach((x) => { y += 6; para(x.head, 10.5, 'bold'); para(x.text, 10.5, 'normal'); }); }
   if (R.signature) { y += 14; para(R.signature, 11, 'bold'); }
   return doc.output('blob');

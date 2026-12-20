@@ -266,8 +266,8 @@ export function renderGrade(sub, host) {
   out.innerHTML = `<div class="field"><label for="gOverall">Overall comment</label><textarea id="gOverall" class="plain" rows="6"></textarea>
     <p class="help" id="gOverallHelp">${g.overallEdited ? '' : 'Written from your marks and replies: what went well, where points were lost, what needs the most attention. Type to change it.'}</p>
     ${g.overallEdited ? '<button type="button" class="linkbtn" id="gOverallReset">Rewrite it from the marks and replies</button>' : ''}</div>
-    <div class="field check"><input type="checkbox" id="gShowPts"${g.showPts ? ' checked' : ''}><label for="gShowPts">List each key point in the student's feedback</label></div>
-    <div class="field check"><input type="checkbox" id="gShowGuide"${g.showGuide !== false ? ' checked' : ''}><label for="gShowGuide">End the feedback with what earns full credit, in general terms (no answers given)</label></div>
+    <div class="field check"><input type="checkbox" id="gShowPts"${g.showPts ? ' checked' : ''}><label for="gShowPts">Spell out each key idea the student earned or missed</label></div>
+    <div class="field check"><input type="checkbox" id="gShowGuide"${g.showGuide !== false ? ' checked' : ''}><label for="gShowGuide">End with how to earn full credit next time (general tips, no answers)</label></div>
     <div class="field check"><input type="checkbox" id="gShowAns"${g.showAnswer === true ? ' checked' : ''}><label for="gShowAns">Also include the full answer, section by section (gives away the key; best after every section's due date)</label></div>
     <div class="g-actions">
       <button type="button" class="btn btn-primary" id="gCopy">Copy for SpeedGrader</button>
