@@ -3,6 +3,7 @@
 import {
   DEFAULT_RUBRIC, prepareKey, serializeKey, keyFromCSV, keyToCSV, templateCSV, toCSV,
   matchQuestion, freshGrade, applyAuto, scores, autoComment, report, reportText, reportPDF, codeFromName, val,
+  detectRemarks, overallDraft, normT,
 } from './grading.js';
 
 let key = null;
@@ -113,6 +114,8 @@ function ensureGrade(sub) {
       sub.grade.manual = q.points.map((p, i) => !!sub.grade.manual[i]);
     }
     if (key && sub.grade.zero.length !== key.rubric.zeroRules.length) sub.grade.zero = key.rubric.zeroRules.map((r, i) => !!sub.grade.zero[i]);
+    if (sub.grade.overallEdited == null) sub.grade.overallEdited = !!(sub.grade.overall || '').trim();
+    if (!sub.grade.replies) sub.grade.replies = {};
     return sub.grade;
   }
   const code = codeFromName(sub.name, key);
@@ -137,7 +140,20 @@ function evaluate(sub) {
   const sc = scores(q, g, key.rubric);
   g.total = sc.total; g.max = sc.max;
   const ev = evRaw.map((e) => (e ? { ...e, line: lines[e.i] } : null));
-  return { q, ev, sc };
+  const remarks = detectRemarks(lines).map((r) => ({ ...r, hint: hintFor(q, r.text) }));
+  g.overallAuto = overallDraft(q, g, key.rubric, ev, remarks, ctx.fmt);
+  return { q, ev, sc, remarks };
+}
+
+// a key point that shares words with what the student asked, as a starting point for the reply
+function hintFor(q, text) {
+  const n = normT(text);
+  let best = null, bestHits = 0;
+  q.points.forEach((p) => {
+    const hits = p.G.flat().filter((t) => t.re.test(n)).length;
+    if (hits > bestHits) { best = p.text; bestHits = hits; }
+  });
+  return best;
 }
 
 export function renderGrade(sub, host) {
@@ -152,7 +168,7 @@ export function renderGrade(sub, host) {
   }
   if (sub.status !== 'done') { host.innerHTML = '<p class="g-empty">Grading opens when this transcript is finished.</p>'; return; }
   const g = ensureGrade(sub);
-  const { q, ev, sc } = evaluate(sub);
+  const { q, ev, sc, remarks } = evaluate(sub);
   ctx.save(sub);
   ctx.queueChanged(sub);
 
@@ -166,7 +182,7 @@ export function renderGrade(sub, host) {
   host.appendChild(pick);
   $('gQuestion').addEventListener('change', (e) => {
     const nq = key.questions.find((x) => x.code === e.target.value) || null;
-    const keep = { notes: g.notes, zero: g.zero, overall: g.overall, showPts: g.showPts, draw: g.draw };
+    const keep = { notes: g.notes, zero: g.zero, overall: g.overall, overallEdited: g.overallEdited, replies: g.replies, showPts: g.showPts, draw: g.draw };
     sub.grade = Object.assign(freshGrade(nq, key.rubric), keep, { detected: false });
     renderGrade(sub, host);
   });
@@ -215,10 +231,41 @@ export function renderGrade(sub, host) {
   $('gNoteAdd').addEventListener('click', addNote);
   $('gNoteIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addNote(); } });
 
+  // questions and remarks the student made to the instructor
+  const rb = document.createElement('section');
+  rb.className = 'g-sec';
+  rb.innerHTML = `<h3>Questions and comments the student made to you</h3>
+    <p class="help">${remarks.length ? 'Found by their wording (questions, doubts, problems they mention). Listen to check each one. Anything you type in a reply goes into the overall comment, so the student knows you listened. Leave a reply empty to skip it.' : 'None found in the transcript. If you heard one, add it under “Something you heard that the transcript missed” or answer it in the overall comment.'}</p>`;
+  if (remarks.length) {
+    const ul = document.createElement('ul');
+    ul.className = 'g-remarks';
+    remarks.forEach((r, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<div class="g-ev"><button type="button" class="ts" id="gRmTs${i}" aria-label="Said at ${esc(ctx.spoken(r.s))}. Play the video from there">${esc(ctx.fmt(r.s))}</button>
+        <p><span class="badge">${r.question ? 'Asked' : 'Said'}</span> “${esc(r.text)}”</p></div>
+        <div class="field"><label for="gRm${i}">Your reply</label><textarea id="gRm${i}" class="plain" rows="2"></textarea>
+        ${r.hint ? `<p class="help">Key point that may help: ${esc(r.hint)} <button type="button" class="linkbtn" id="gRmHint${i}">Start my reply from this<span class="sr-only">: ${esc(r.text)}</span></button></p>` : ''}</div>`;
+      ul.appendChild(li);
+    });
+    rb.appendChild(ul);
+  }
+  host.appendChild(rb);
+  remarks.forEach((r, i) => {
+    $(`gRmTs${i}`).addEventListener('click', () => ctx.playAt(sub, r.s));
+    const ta = $(`gRm${i}`);
+    ta.value = g.replies[r.id] || '';
+    requestAnimationFrame(() => grow(ta));
+    ta.addEventListener('input', () => { grow(ta); g.replies[r.id] = ta.value; refreshOverall(); ctx.save(sub); });
+    const hb = $(`gRmHint${i}`);
+    if (hb) hb.addEventListener('click', () => { ta.value = (ta.value ? ta.value.trim() + ' ' : '') + 'Good question. ' + r.hint.replace(/\.?$/, '.'); g.replies[r.id] = ta.value; grow(ta); refreshOverall(); ctx.save(sub); ta.focus(); });
+  });
+
   // overall comment, options and output
   const out = document.createElement('section');
   out.className = 'g-sec';
-  out.innerHTML = `<div class="field"><label for="gOverall">Overall comment (optional)</label><textarea id="gOverall" class="plain" rows="3"></textarea></div>
+  out.innerHTML = `<div class="field"><label for="gOverall">Overall comment</label><textarea id="gOverall" class="plain" rows="6"></textarea>
+    <p class="help" id="gOverallHelp">${g.overallEdited ? '' : 'Written from your marks and replies: what went well, where points were lost, what needs the most attention. Type to change it.'}</p>
+    ${g.overallEdited ? '<button type="button" class="linkbtn" id="gOverallReset">Rewrite it from the marks and replies</button>' : ''}</div>
     <div class="field check"><input type="checkbox" id="gShowPts"${g.showPts ? ' checked' : ''}><label for="gShowPts">List each key point in the student's feedback</label></div>
     <div class="g-actions">
       <button type="button" class="btn btn-primary" id="gCopy">Copy for SpeedGrader</button>
@@ -226,8 +273,17 @@ export function renderGrade(sub, host) {
       <button type="button" class="btn" id="gNext">Next student</button>
     </div>`;
   host.appendChild(out);
-  $('gOverall').value = g.overall || '';
-  $('gOverall').addEventListener('input', (e) => { g.overall = e.target.value; ctx.save(sub); });
+  const ov = $('gOverall');
+  function refreshOverall() {
+    if (g.overallEdited) return;
+    g.overallAuto = overallDraft(q, g, key.rubric, ev, remarks, ctx.fmt);
+    ov.value = g.overallAuto; grow(ov);
+  }
+  ov.value = g.overallEdited ? (g.overall || '') : g.overallAuto;
+  requestAnimationFrame(() => grow(ov));
+  ov.addEventListener('input', () => { grow(ov); g.overall = ov.value; if (!g.overallEdited) { g.overallEdited = true; const h = $('gOverallHelp'); if (h) h.textContent = 'You changed this comment. It no longer updates from your marks.'; } ctx.save(sub); });
+  const ovr = $('gOverallReset');
+  if (ovr) ovr.addEventListener('click', () => { g.overallEdited = false; g.overall = ''; renderGrade(sub, host); $('gOverall').focus(); });
   $('gShowPts').addEventListener('change', (e) => { g.showPts = e.target.checked; renderGrade(sub, host); });
   $('gCopy').addEventListener('click', async () => {
     const ok = await ctx.copyText(reportText(report(q, g, key.rubric)));

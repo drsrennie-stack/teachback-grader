@@ -265,3 +265,6 @@ dialog p{color:var(--ink)}
   .seg{grid-template-columns:72px minmax(0,1fr);gap:4px 10px}
   .band-in{padding-top:28px}
 }
+.g-remarks{list-style:none;margin:10px 0 0;padding:0}
+.g-remarks li{padding:12px 0;border-bottom:1px solid var(--line)}
+.g-remarks .field{margin-top:8px}

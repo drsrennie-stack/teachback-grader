@@ -168,7 +168,7 @@ export function freshGrade(q, rubric) {
   return {
     code: q ? q.code : '', mark: q ? q.points.map(() => null) : [], manual: q ? q.points.map(() => false) : [],
     errs: [], draw: 'all', zero: rubric.zeroRules.map(() => false), cmt: [null, null, null, null], cmtEdited: [false, false, false, false],
-    overall: '', notes: [], showPts: true, total: null,
+    overall: '', overallAuto: '', overallEdited: false, replies: {}, notes: [], showPts: true, total: null,
   };
 }
 export const val = (m) => (m === 'y' || m === 'auto' ? 1 : m === 'h' ? 0.5 : 0);
@@ -214,6 +214,101 @@ export function autoComment(q, g, row, items) {
   return out.trim();
 }
 
+/* ---------- personal overall comment ---------- */
+const TIPS = [
+  'name each structure and say which way each value changes (rises, falls or stays the same)',
+  'walk through the steps in order and link each cause to its effect',
+  'work the problem all the way to the end and check each statement against the physiology',
+  'keep drawing on the whiteboard the whole time you teach',
+];
+const lc = (t) => { t = String(t).trim().replace(/\.$/, ''); return /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; };
+const listJoin = (a) => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join('; ') + '; and ' + a[a.length - 1];
+const clip = (t, n = 150) => { t = String(t).trim(); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
+
+/** Lines where the student seems to speak to the instructor: questions, doubts, problems, remarks. */
+const REMARK = /\b(is (that|this|it) (right|correct|ok(ay)?)|am i (right|correct)|did i (do|get|say|explain|miss)|was i (right|supposed)|should i|do you (want|think|know)|can you|could you|would you|i('m| am| was) (not sure|unsure|confused|wondering)|i wasn'?t sure|not sure (if|whether|about)|i (don'?t|didn'?t) (really )?(know|understand|get|remember)|i (wonder|was wondering)|let me know|any (feedback|tips|advice)|hopefully (that|this|i)|i hope (that|this|i)|i (forgot|messed up|struggled|had (a hard time|trouble))|i'?m sorry|sorry (about|for|if)|(dr\.?|doctor|professor) rennie|my (camera|mic|microphone|audio|board|whiteboard|internet|connection|marker)|confus(ing|ed)|(this|that|it) was (really )?(hard|difficult|tricky)|i (really )?(liked|enjoyed|love|loved) (this|that|learning)|question for you|i have a question)\b/i;
+const sentences = (t) => (String(t).replace(/\b(Dr|Mr|Mrs|Ms|Prof)\./g, '$1\u2024').match(/[^.?!]+[.?!]*/g) || []).map((x) => x.replace(/\u2024/g, '.').trim()).filter(Boolean);
+const label = (t) => { const i = t.indexOf(':'); return lc(i > 0 && i < 45 ? t.slice(0, i) : t); };
+// the sentence of an evidence line that holds the matched words
+function bestSentence(text, terms) {
+  const S = sentences(text);
+  if (S.length < 2) return text;
+  let best = S[0], hit = -1;
+  S.forEach((x) => { const n = normT(x); const h = (terms || []).filter((t) => n.includes(normT(t))).length; if (h > hit) { hit = h; best = x; } });
+  return best;
+}
+export function detectRemarks(lines) {
+  const out = [];
+  lines.forEach((l, li) => {
+    if (l.s == null) return;
+    const parts = sentences(l.text);
+    parts.forEach((t) => {
+      t = t.trim();
+      if (t.length < 8 || !REMARK.test(t)) return;
+      out.push({ id: li + ':' + t.slice(0, 24).toLowerCase(), s: l.s, text: t, question: /\?\s*$/.test(t) || /^(is|am|did|was|should|do|can|could|would)\b/i.test(t) });
+    });
+  });
+  return out;
+}
+
+/** Overall comment written from the marks, the evidence lines and the instructor's replies. */
+export function overallDraft(q, g, rubric, ev, remarks, fmt) {
+  const { sc, items } = scores(q, g, rubric);
+  const W = rubric.points;
+  const names = rubric.sections[q.part] || rubric.sections.Lecture;
+  const paras = [];
+  const replied = (remarks || []).filter((r) => (g.replies && g.replies[r.id] || '').trim());
+  const replyText = replied.map((r) => (r.question ? 'You asked, ' : 'You said, ') + '"' + clip(r.text, 160) + '" ' + g.replies[r.id].trim()).join('\n');
+  if (g.zero.some(Boolean)) {
+    paras.push('This Teach-Back earns a zero because of the following: ' + rubric.zeroRules.filter((z, i) => g.zero[i]).map(lc).join('; ') + '. Please review the Teach-Back rules before your next one.');
+    if (replyText) paras.push(replyText);
+    return paras.join('\n\n');
+  }
+  const all = q.points.map((p, n) => n);
+  const got = all.filter((n) => val(g.mark[n]) === 1);
+  // what went well
+  const well = [];
+  const quoted = got.find((n) => ev[n] && ev[n].line && ev[n].line.s != null);
+  if (quoted != null) well.push('At ' + fmt(ev[quoted].line.s) + ' you said, "' + clip(bestSentence(ev[quoted].line.text, ev[quoted].terms)) + '" That was a clear explanation of ' + label(q.points[quoted].text) + '.');
+  const fullSecs = [0, 1, 2].filter((r) => W[r] > 0 && sc[r] >= W[r]).map((r) => lc(names[r]));
+  if (fullSecs.length) well.push('You earned full points for: ' + listJoin(fullSecs) + '.');
+  else if (got.length && g.showPts) {
+    const others = got.filter((n) => n !== quoted).map((n) => label(q.points[n].text));
+    if (others.length) well.push('You also explained ' + listJoin(others.slice(0, 3)) + '.');
+  }
+  if (g.draw === 'all') well.push('You drew on the whiteboard the whole time you taught.');
+  if (well.length) paras.push('What you did well: ' + well.join(' '));
+  // where points were lost
+  const lost = [];
+  const r5 = (x) => Math.round(x * 2) / 2;
+  for (let r = 0; r < 4; r++) {
+    const off = r5(W[r] - sc[r]);
+    if (off <= 0) continue;
+    const why = [];
+    if (r < 3) {
+      const list = items[r].length ? items[r] : all;
+      const miss = list.filter((n) => val(g.mark[n]) === 0), part = list.filter((n) => g.mark[n] === 'h');
+      if (g.showPts) {
+        if (miss.length) why.push('missing ' + listJoin(miss.map((n) => lc(q.points[n].text))));
+        if (part.length) why.push('started but did not finish ' + listJoin(part.map((n) => lc(q.points[n].text))));
+      } else if (miss.length + part.length) why.push((miss.length + part.length) + ' of ' + list.length + ' key points were missing or incomplete');
+      if (r === 2 && g.errs.length) why.push(g.errs.length === 1 ? 'one incorrect statement (' + g.errs[0].replace(/\.$/, '') + ')' : g.errs.length + ' incorrect statements (' + g.errs.map((x) => x.replace(/\.$/, '')).join('; ') + ')');
+    } else why.push(g.draw === 'some' ? 'you drew for only part of the time' : 'no drawing was seen');
+    const reason = why.join('; ');
+    const same = lost.find((x) => x.reason === reason);
+    if (same) same.heads.push(names[r] + ' (' + off + (off === 1 ? ' point' : ' points') + ')');
+    else lost.push({ reason, heads: [names[r] + ' (' + off + (off === 1 ? ' point' : ' points') + ')'] });
+  }
+  if (lost.length) paras.push('Where you lost points:\n' + lost.map((x) => '- ' + x.heads.join(' and ') + ': ' + x.reason + '.').join('\n'));
+  // what needs the most attention
+  const frac = [0, 1, 2, 3].map((r) => (W[r] ? sc[r] / W[r] : 1));
+  const worst = frac.indexOf(Math.min(...frac));
+  if (frac[worst] < 1) paras.push('What needs the most attention: ' + lc(names[worst]) + '. Next time, ' + TIPS[worst] + '.');
+  else paras.push('This was a complete Teach-Back. Keep teaching it this way.');
+  if (replyText) paras.push(replyText);
+  return paras.join('\n\n');
+}
+
 /* ---------- feedback report ---------- */
 export function report(q, g, rubric) {
   const { sc, items, total, max } = scores(q, g, rubric);
@@ -225,7 +320,7 @@ export function report(q, g, rubric) {
     const cmt = g.cmtEdited[r] ? g.cmt[r] : autoComment(q, g, r, items[r] || []);
     return { name, pts: sc[r], max: rubric.points[r], lines, cmt: (cmt || '').trim() };
   });
-  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, overall: (g.overall || '').trim(), signature: rubric.signature || '' };
+  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
 }
 const SYM = { y: '✓', h: '½', n: '✗' };
 export function reportText(R) {
@@ -288,7 +383,7 @@ export async function reportPDF(R, course) {
     });
     if (s.cmt) { y += 2; para('Comment: ' + s.cmt, 10.5, 'normal'); }
   });
-  if (R.overall) { y += 10; para(R.overall, 11, 'normal'); }
+  if (R.overall) { y += 4; R.overall.split(/\n\s*\n/).forEach((p) => { y += 8; para(p, 11, 'normal'); }); }
   if (R.signature) { y += 14; para(R.signature, 11, 'bold'); }
   return doc.output('blob');
 }
