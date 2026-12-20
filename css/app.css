@@ -101,6 +101,13 @@ a{color:var(--ox)}
 .field.inline{margin:0}
 select,input[type=search]{font:16px var(--body);width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;color:var(--ink)}
 
+input.plain,textarea.plain{font:16px/1.5 var(--body);width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;color:var(--ink)}
+textarea.plain{resize:vertical}
+input.plain:disabled,textarea.plain:disabled{background:#F4F5F7;color:var(--soft)}
+.keystatus{font-weight:700;color:var(--navy);margin-top:8px}
+.pts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 14px}
+.pts-field .help{font-size:12px;margin-top:4px}
+
 /* ===== Queue ===== */
 .queue-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .queue-actions .btn{flex:1 1 150px;padding:12px 12px}
@@ -178,6 +185,45 @@ mark{background:var(--mark);color:var(--ink);border-radius:2px;padding:0 1px}
 .orig-line s{text-decoration-color:var(--ox)}
 .linkbtn{background:none;border:0;padding:0 2px;min-height:44px;font:700 13px var(--body);color:var(--ox);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
+/* ===== Grade ===== */
+.gradeview{margin-top:10px}
+.g-empty{padding:22px 0;color:var(--soft);max-width:62ch}
+.g-empty h3{font:700 18px/1.3 var(--display);color:var(--navy);margin-bottom:8px}
+.g-empty .btn{margin-top:14px}
+.g-pick{max-width:720px}
+.g-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;align-items:flex-start;margin-top:18px;padding:18px;border:1px solid var(--navy);border-radius:8px;background:#fff}
+.g-head > div{flex:1 1 320px}
+.g-q{font-size:16px;color:var(--ink);margin-top:6px;max-width:70ch}
+.g-total{font:500 20px/1 var(--display);color:var(--navy);white-space:nowrap}
+.g-total strong{font-size:40px;font-weight:800;color:var(--ox)}
+.g-note{margin-top:10px}
+.g-zero{border:1px solid var(--line);border-radius:8px;padding:12px 18px 14px;margin-top:16px}
+.g-zero legend,.g-sub{font:700 14px/1.3 var(--body);color:var(--navy);padding:0 6px}
+.g-sub{padding:0;margin-top:16px}
+.g-zero .field{margin-top:8px}
+.g-sec{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.g-sec h3{font:700 17px/1.35 var(--display);color:var(--navy)}
+.g-sec-head{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.g-pts{font:800 17px/1 var(--display);color:var(--ox);white-space:nowrap;font-variant-numeric:tabular-nums}
+.g-points{list-style:none;margin:10px 0 0;padding:0}
+.g-point{padding:12px 0;border-bottom:1px solid #EEF0F3}
+.g-marks{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.g-marks legend{font-size:16px;color:var(--ink);font-weight:600;margin-bottom:8px;padding:0;max-width:70ch}
+.g-marks input{position:absolute;opacity:0;width:1px;height:1px}
+.g-marks label{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line-strong);border-radius:4px;font:700 14px/1 var(--body);color:var(--navy);background:#fff;cursor:pointer}
+.g-marks label:hover{border-color:var(--navy)}
+.g-marks input:checked + label{background:var(--navy);border-color:var(--navy);color:#fff}
+.g-marks input:focus-visible + label{outline:3px solid var(--ox);outline-offset:2px}
+.g-ev{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;font-size:15px;color:var(--ink)}
+.g-ev p{margin:0;flex:1 1 280px}
+.g-ev .help{margin:0}
+.g-ev .badge{margin-right:6px}
+.g-list{list-style:none;margin:8px 0 0;padding:0}
+.g-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:15px;border-bottom:1px solid #EEF0F3}
+.g-add{display:flex;gap:8px;margin-top:10px}
+.g-add input{flex:1}
+.g-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+
 /* ===== Footer, toast, dialog ===== */
 .foot{max-width:1440px;margin:0 auto;padding:10px max(3vw,18px) 40px;color:var(--soft);font-size:13px;display:flex;flex-direction:column;gap:6px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;border-radius:6px;font-size:15px;box-shadow:var(--shadow-up);max-width:min(92vw,560px);text-align:center;z-index:50}
@@ -195,6 +241,7 @@ dialog p{color:var(--ink)}
 @media (forced-colors:active){
   .qitem progress{border:1px solid CanvasText}
   .seg.hit{border-left:4px solid Highlight}
+  .g-marks input:checked + label{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
 }
 @media (max-width:620px){
   .card{padding:18px}

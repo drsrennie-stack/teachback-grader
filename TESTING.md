@@ -56,6 +56,18 @@ Mark each line Pass or Fail and note the browser, computer and model you used.
 - [ ] **Download original** saves the untouched machine transcript.
 - [ ] **Download all transcripts (ZIP)** saves one ZIP with a corrected TXT per student and an `originals` folder. It opens without errors.
 
+## F2. Grading
+
+- [ ] **Load answer key** with your JSON key file: the card shows the course and the number of questions.
+- [ ] **Download spreadsheet template**, open it in Excel, save as CSV and load it: the app asks before replacing the current key, then shows 1 question.
+- [ ] Name a test video with a question code (for example `Test HT-LEC-A.mp4`), transcribe it, open the **Grade** tab: the question is picked for you.
+- [ ] Points the student said show **Heard** with the line; the timestamp replays the video there.
+- [ ] Correct a transcript line in the Instructor version: the Grade tab picks up the corrected words.
+- [ ] Change marks, add an incorrect statement, set drawing, tick a zero rule: the score updates each time.
+- [ ] **Copy for SpeedGrader** pastes the full feedback with your signature. **Download PDF feedback** opens a one-page PDF.
+- [ ] The queue shows "Graded X / 25"; the score survives a reload.
+- [ ] **Clear all student data** removes grades but keeps the answer key.
+
 ## G. Privacy and clean-up
 
 - [ ] With the browser's Network panel open, transcribe a file: no request contains the video, audio or transcript (only model, library, font and FFmpeg files are fetched).
@@ -101,5 +113,8 @@ Tested by Claude in headless Chrome 158 on a 4-core Linux cloud machine with no 
 | Installable web app: Chrome reports no installability or manifest errors, service worker active | Pass (December 19) |
 | Offline: page reload and a new transcription with the network switched off | Pass (December 19) |
 | axe-core automated accessibility scan (WCAG 2.0 to 2.2 A/AA plus best practice) | 0 violations |
+| Grading (December 20): BIO 005 key loaded (132 questions), question picked from file name, transcript evidence and a typed note matched, manual marks, incorrect statement, drawing, zero rule, comments | Pass: scores matched hand calculation at each step |
+| Copy for SpeedGrader text, PDF feedback, ZIP with `feedback/` and `grades.csv`, reload persistence, clear keeps key, CSV template import | Pass (December 20) |
+| axe-core scan with the Grade tab open | 0 violations (December 20) |
 
 Not yet tested: Safari, Firefox, a real Mac graphics card (WebGPU hardware), and actual student Teach-Back recordings. Run sections A to H on your own computer with a few real submissions before using it for grading.

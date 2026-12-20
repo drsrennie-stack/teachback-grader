@@ -6,6 +6,7 @@ import { MODELS } from './models.js';
 import { extractAudio } from './audio.js';
 import { store } from './store.js';
 import { makeZip } from './zip.js';
+import { initGrading, renderGrade, gradeSummary, gradeFiles, hasKey } from './grade-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -16,7 +17,7 @@ const els = {
   searchInput: $('searchInput'), scopeSel: $('scopeSel'), searchCount: $('searchCount'), results: $('results'),
   viewerEmpty: $('viewerEmpty'), viewerBody: $('viewerBody'), viewerName: $('viewerName'), viewerMeta: $('viewerMeta'),
   viewerStats: $('viewerStats'), copyBtn: $('copyBtn'), txtBtn: $('txtBtn'), origBtn: $('origBtn'), revertAllBtn: $('revertAllBtn'),
-  viewEdit: $('viewEdit'), viewOrig: $('viewOrig'), segments: $('segments'),
+  viewEdit: $('viewEdit'), viewOrig: $('viewOrig'), viewGrade: $('viewGrade'), segments: $('segments'), gradeView: $('gradeView'),
   player: $('player'), video: $('video'), playerNote: $('playerNote'), closePlayer: $('closePlayer'),
   reattach: $('reattach'), reattachInput: $('reattachInput'),
   toast: $('toast'), clearDlg: $('clearDlg'), clearCancel: $('clearCancel'), clearConfirm: $('clearConfirm'),
@@ -396,7 +397,7 @@ function renderQueueItem(sub) {
   const open = li.querySelector('.qopen');
   open.setAttribute('aria-current', sub.id === selectedId ? 'true' : 'false');
   li.querySelector('.qname').textContent = sub.name;
-  li.querySelector('.qstatus').textContent = sub.stageText + (sub.status === 'done' && editCount(sub) ? ` · ${editCount(sub)} edited` : '');
+  li.querySelector('.qstatus').textContent = sub.stageText + (sub.status === 'done' && editCount(sub) ? ` · ${editCount(sub)} edited` : '') + (sub.status === 'done' && gradeSummary(sub) ? ` · ${gradeSummary(sub)}` : '');
   const pr = li.querySelector('progress');
   pr.value = Math.round((sub.status === 'done' ? 1 : sub.progress || 0) * 100);
   pr.setAttribute('aria-label', `Progress for ${sub.name}`);
@@ -410,9 +411,9 @@ function renderQueueItem(sub) {
 }
 
 /* ---------------- viewer ---------------- */
-function selectSub(id, focus) {
+function selectSub(id, focus, mode) {
   selectedId = id;
-  viewMode = 'edit';
+  viewMode = mode || (viewMode === 'grade' && hasKey() ? 'grade' : 'edit');
   closePlayer();
   subs.forEach(renderQueueItem);
   renderViewer();
@@ -433,10 +434,15 @@ function renderViewer() {
   els.viewerMeta.textContent = bits.join(' · ');
   els.viewEdit.setAttribute('aria-pressed', String(viewMode === 'edit'));
   els.viewOrig.setAttribute('aria-pressed', String(viewMode === 'orig'));
+  els.viewGrade.setAttribute('aria-pressed', String(viewMode === 'grade'));
+  els.segments.hidden = viewMode === 'grade';
+  els.gradeView.hidden = viewMode !== 'grade';
   const done = sub.status === 'done';
   [els.copyBtn, els.txtBtn, els.origBtn].forEach((b) => { b.disabled = !done; });
   els.revertAllBtn.disabled = !done || !editCount(sub);
   updateStats(sub);
+  if (viewMode === 'grade') { els.segments.innerHTML = ''; renderGrade(sub, els.gradeView); return; }
+  els.gradeView.innerHTML = '';
 
   const frag = document.createDocumentFragment();
   els.segments.innerHTML = '';
@@ -681,12 +687,15 @@ function downloadZip() {
   if (!done.length) return;
   const used = new Set();
   const files = [];
+  const names = new Map();
   const unique = (n) => { let x = n, k = 2; while (used.has(x.toLowerCase())) x = `${n} (${k++})`; used.add(x.toLowerCase()); return x; };
   for (const sub of done) {
     const b = unique(baseName(sub.name));
     files.push({ name: `${b}.txt`, text: buildTxt(sub, 'edited') });
     files.push({ name: `originals/${b} - original.txt`, text: buildTxt(sub, 'original') });
+    names.set(sub.id, b);
   }
+  files.push(...gradeFiles(done, (sub) => names.get(sub.id)));
   const stamp = new Date().toISOString().slice(0, 10);
   download(makeZip(files), `teach-back-transcripts-${stamp}.zip`);
   toast(`Downloaded ${done.length} transcript${done.length === 1 ? '' : 's'} as a ZIP file.`);
@@ -705,7 +714,7 @@ async function clearAll() {
   els.video.removeAttribute('src'); els.video.load(); delete els.video.dataset.sub;
   try { await store.clearAll(); } catch (e) { toast('Some stored data could not be removed: ' + e.message); }
   renderQueue(); renderViewer(); runSearch();
-  toast('All student videos, transcripts and edits were deleted from this browser.');
+  toast('All student videos, transcripts, edits and grades were deleted from this browser. Your answer key was kept.');
 }
 
 /* ---------------- events ---------------- */
@@ -761,6 +770,7 @@ function wire() {
   });
   els.viewEdit.addEventListener('click', () => { viewMode = 'edit'; renderViewer(); });
   els.viewOrig.addEventListener('click', () => { viewMode = 'orig'; renderViewer(); });
+  els.viewGrade.addEventListener('click', () => { viewMode = 'grade'; renderViewer(); });
   els.closePlayer.addEventListener('click', closePlayer);
   els.reattachInput.addEventListener('change', async () => {
     const f = els.reattachInput.files[0]; els.reattachInput.value = '';
@@ -803,6 +813,12 @@ async function init() {
     els.storageChip.textContent = 'Browser storage is off: work is lost when you close the page';
     els.storageDot.className = 'dot warn';
   }
+  await initGrading({
+    store, subs: () => subs, save, curText, fmt, spoken, playAt, toast, download, copyText, baseName,
+    refresh: () => { if (viewMode === 'grade') renderViewer(); subs.forEach(renderQueueItem); },
+    queueChanged: (s) => renderQueueItem(s),
+    openGrade: (id) => { selectSub(id, true, 'grade'); },
+  });
   renderQueue();
   renderViewer();
   const firstDone = subs.find((s) => s.status === 'done');

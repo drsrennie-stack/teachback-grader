@@ -1,7 +1,8 @@
 // Local storage for Teach-Back Review (IndexedDB, this browser only).
-// Two stores: "subs" holds transcripts and edits, "media" holds optional copies of the videos.
+// Stores: "subs" holds transcripts, edits and grades, "media" optional copies of the videos,
+// "meta" the instructor answer key (kept when student data is cleared).
 const DB_NAME = 'teach-back-review';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbp = null;
 
 function open() {
@@ -12,6 +13,7 @@ function open() {
         const db = req.result;
         if (!db.objectStoreNames.contains('subs')) db.createObjectStore('subs', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -44,6 +46,10 @@ export const store = {
   putMedia(id, blob) { return tx('media', 'readwrite', (s) => { s.put({ id, blob }); }); },
   async getMedia(id) { const r = await tx('media', 'readonly', (s) => wrap(s.get(id))); return r ? r.blob : null; },
   deleteMedia(id) { return tx('media', 'readwrite', (s) => { s.delete(id); }); },
+  async getMeta(id) { const r = await tx('meta', 'readonly', (s) => wrap(s.get(id))); return r ? r.value : null; },
+  putMeta(id, value) { return tx('meta', 'readwrite', (s) => { s.put({ id, value }); }); },
+  deleteMeta(id) { return tx('meta', 'readwrite', (s) => { s.delete(id); }); },
+  // Removes student data only. The answer key (meta store) is instructor material and is kept.
   async clearAll() {
     await tx('subs', 'readwrite', (s) => { s.clear(); });
     await tx('media', 'readwrite', (s) => { s.clear(); });

@@ -1,6 +1,6 @@
 # Teach-Back Review
 
-A private, browser-based transcription dashboard for faculty grading student Teach-Back videos. Drop in a batch of videos, and the app pulls out the audio, transcribes it with OpenAI Whisper running inside the browser, and gives you timestamped, searchable, editable transcripts.
+A private, browser-based transcription dashboard for faculty grading student Teach-Back videos. Drop in a batch of videos, and the app pulls out the audio, transcribes it with OpenAI Whisper running inside the browser, and gives you timestamped, searchable, editable transcripts. A built-in grading panel then checks each transcript against your own answer key and rubric and writes the student feedback.
 
 MedMasters Collaborative, LLC.
 
@@ -9,7 +9,8 @@ MedMasters Collaborative, LLC.
 - Transcription runs on the faculty member's own computer through Transformers.js (WebGPU when available, WebAssembly otherwise).
 - Student videos, audio and transcripts are never uploaded. There is no server, no API key and no per-minute cost.
 - The only network requests are for the app's own files, the Whisper model files (Hugging Face, downloaded once and cached by the browser), the fonts and the Transformers.js library (jsDelivr), and the FFmpeg backup decoder (jsDelivr, only if a file needs it). None of these requests contain student data.
-- Transcripts, edits and (optionally) copies of the videos are kept in the browser's own storage (IndexedDB) on that computer. **Clear all student data** deletes all of it.
+- Transcripts, edits, grades and (optionally) copies of the videos are kept in the browser's own storage (IndexedDB) on that computer. **Clear all student data** deletes all of it.
+- The answer key is never part of the website. You load it from a file on your computer and it is saved in that browser only. Clearing student data keeps the key; **Remove answer key from this computer** deletes it.
 
 ## Files
 
@@ -18,6 +19,8 @@ MedMasters Collaborative, LLC.
 | `index.html` | The dashboard page |
 | `css/app.css` | MedMasters faculty dashboard styling |
 | `js/app.js` | Queue, editing, search, playback, exports, clear-all |
+| `js/grading.js` | Answer key format, spreadsheet import, evidence matching, scoring, feedback text and PDF |
+| `js/grade-ui.js` | The Grade tab and the Answer key and rubric card |
 | `js/transcriber.worker.js` | Runs Whisper in a background worker so the page stays responsive |
 | `js/audio.js` | Extracts 16 kHz mono audio from video (browser decoder first, FFmpeg.wasm backup) |
 | `js/models.js` | The model menu (speed versus accuracy) and the Transformers.js version |
@@ -30,6 +33,19 @@ MedMasters Collaborative, LLC.
 | `.nojekyll` | Tells GitHub Pages to serve every file as-is |
 | `TESTING.md` | Functional testing checklist |
 | `compliance-notes.md` | Accessibility compliance notes (WCAG 2.2) |
+
+## Grading with your answer key
+
+1. In **Answer key and rubric**, click **Load answer key** and pick your key file. Two kinds work:
+   - a JSON key file (`format: teach-back-key`), or
+   - a spreadsheet saved as CSV. Click **Download spreadsheet template** to see the columns: Code, Unit, Part, Question, Rubric section (1, 2 or 3), Key point, Listen for. One row per key point; repeat the code on each row.
+2. **Listen for** holds the words that show a point was taught. Words separated by commas are alternatives. Groups separated by semicolons must all be heard within three neighbouring transcript lines. `$UP`, `$DOWN` and `$SAME` stand for the usual direction words (rises, increases, falls, no change and so on).
+3. Open a finished transcript and click the **Grade** tab. If the question code is in the file name (for example `Jane Doe HT-LEC-A.mp4`) the question is picked for you; otherwise choose it from the list.
+4. Points heard in the transcript are marked **Covered** with the line and a timestamp you can click to replay. You make every final call: set Covered, Partly or Missing on each point, add incorrect statements (1 point off each in section 3), set the drawing mark after watching, and tick any automatic-zero rule.
+5. Comments are written from your marks in plain student language. Type over any of them. Then **Copy for SpeedGrader**, **Download PDF feedback**, or **Next student**.
+6. The ZIP download adds a `feedback` folder and a `grades.csv` for every graded submission.
+
+Rubric points, zero rules and the signature can be changed under **Rubric points, zero rules and signature**. Download the key back as a spreadsheet or JSON there too.
 
 ## Deploy on GitHub Pages
 
@@ -90,6 +106,6 @@ The library version is pinned in `js/models.js` (`TRANSFORMERS_URL`). To upgrade
 
 ## Ideas for the next phase
 
-- Grading component: upload a rubric, competencies and answer key, then match transcript evidence to each criterion.
+- Competency roll-up across a term (per student, per unit).
 - Optional speaker labels and word-level timestamps.
 - Faster processor-only mode on GitHub Pages using cross-origin isolation (enables multi-threaded WebAssembly).

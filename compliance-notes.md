@@ -3,8 +3,8 @@
 ## 1. Project, files, date
 
 - Project: Teach-Back Review, MedMasters Collaborative faculty tool (browser-based transcription for student Teach-Back videos)
-- Files covered: `index.html`, `manifest.webmanifest`, `sw.js`, `css/app.css`, `js/app.js`, `js/transcriber.worker.js`, `js/audio.js`, `js/models.js`, `js/store.js`, `js/zip.js`
-- Date: December 19, 2026
+- Files covered: `index.html`, `manifest.webmanifest`, `sw.js`, `css/app.css`, `js/app.js`, `js/transcriber.worker.js`, `js/audio.js`, `js/models.js`, `js/store.js`, `js/zip.js`, `js/grading.js`, `js/grade-ui.js`
+- Date: December 19, 2026 (grading panel added December 20, 2026)
 
 ## 2. WCAG version and level achieved per criterion
 
@@ -68,16 +68,19 @@ Target: WCAG 2.2 AA everywhere, AAA for text contrast.
 | Non-text: input and dropzone borders #767D8C on white | 4.13:1 | AA pass (3:1 needed) |
 | Non-text: progress fill vs track | 6.12:1 | AA pass |
 
+New pairs in the Grade tab: white on navy #0B1530 (selected mark) 18.04:1; oxblood #8B3A2E score and section points on white 7.66:1; navy on white (unselected mark labels) 18.04:1; unselected mark border #767D8C on white 4.13:1. All reuse pairs audited in the table above.
+
 Disabled buttons are exempt from contrast requirements and are also marked disabled for assistive technology.
 
 ## 4. Keyboard navigation flow verified
 
-Tab order (verified in Chrome): skip link, Choose files, Transcription settings (summary), Speech model, Processor, Audio extraction, Keep a copy checkbox, each queue item (open, retry, remove), Start, Pause, Download ZIP, Clear all, search field, search scope, each search result, transcript toolbar (Copy, Download TXT, Download original, Undo all edits), version tabs, each timestamp and transcript line, Undo correction links. Enter and Space activate every button. The clear-all dialog opens with focus inside and Escape closes it. Clicking a search result moves focus to the matching transcript line.
+Tab order (verified in Chrome): skip link, Choose files, Transcription settings (summary), Speech model, Processor, Audio extraction, Keep a copy checkbox, each queue item (open, retry, remove), Start, Pause, Download ZIP, Clear all, search field, search scope, each search result, transcript toolbar (Copy, Download TXT, Download original, Undo all edits), version tabs, each timestamp and transcript line, Undo correction links. In the Grade tab: question picker, zero-rule checkboxes, each key point's Covered/Partly/Missing radio group (arrow keys move within a group), timestamp buttons, comment boxes, incorrect-statement field and Add, drawing radio group, note field and Add, overall comment, the key-points option, Copy for SpeedGrader, Download PDF, Next student. Enter and Space activate every button. The clear-all dialog opens with focus inside and Escape closes it. Clicking a search result moves focus to the matching transcript line.
 
 ## 5. Screen reader testing
 
 - Automated: axe-core 4.x scan (WCAG 2.0, 2.1, 2.2 A and AA rules plus best practice) on the fully loaded state with transcripts, an edit, search results, open settings and the video player showing: 0 violations.
 - Accessibility tree reviewed in Chrome: every control has a name; timestamps announce as "Play video from 1 minute 5 seconds"; transcript lines announce as "Transcript line at 1 minute 5 seconds, edit text".
+- Grade tab (December 20): axe-core scan with key points, evidence, comments and lists showing: 0 violations. Each mark group is a fieldset whose legend is the key point, so a screen reader announces the point with each choice. The score is in an aria-live region.
 - Not yet done: a manual pass with VoiceOver (Safari, Mac) and NVDA (Firefox or Chrome, Windows). Listed in TESTING.md section H.
 
 ## 6. Known limitations and remediation plan

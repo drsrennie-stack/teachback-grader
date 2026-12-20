@@ -96,6 +96,35 @@
         <p class="empty" id="queueEmpty">Videos you add appear here and are processed one at a time, in order.</p>
       </section>
 
+      <section class="card" aria-labelledby="keyTitle">
+        <p class="eyebrow-dark">Grading setup</p>
+        <h2 id="keyTitle">Answer key and rubric</h2>
+        <p class="keystatus" id="keyStatus" aria-live="polite">No answer key loaded yet.</p>
+        <div class="stack">
+          <input id="keyInput" class="sr-file" type="file" accept=".json,.csv,application/json,text/csv">
+          <label for="keyInput" class="btn btn-primary">Load answer key (JSON or spreadsheet CSV)</label>
+          <button type="button" class="btn" id="templateBtn">Download spreadsheet template</button>
+        </div>
+        <p class="help">Your answer key stays on this computer. It is never part of the website. Build one in Excel or Google Sheets from the template (save as CSV), or load the JSON key file.</p>
+        <details class="settings" id="rubricBox">
+          <summary>Rubric points, zero rules and signature</summary>
+          <div class="pts-grid" id="ptsGrid"></div>
+          <div class="field">
+            <label for="zeroRulesIn">Automatic zero rules (one per line)</label>
+            <textarea id="zeroRulesIn" rows="5" class="plain"></textarea>
+          </div>
+          <div class="field">
+            <label for="sigIn">Signature on feedback</label>
+            <input type="text" id="sigIn" class="plain" autocomplete="off">
+          </div>
+          <div class="stack">
+            <button type="button" class="btn" id="keyCsvBtn" disabled>Download key as spreadsheet</button>
+            <button type="button" class="btn" id="keyJsonBtn" disabled>Download key file (JSON)</button>
+            <button type="button" class="btn btn-danger" id="keyRemoveBtn" disabled>Remove answer key from this computer</button>
+          </div>
+        </details>
+      </section>
+
       <section class="card" aria-labelledby="dataTitle">
         <p class="eyebrow-dark">Step 4</p>
         <h2 id="dataTitle">Export and clean up</h2>
@@ -103,7 +132,7 @@
           <button type="button" class="btn btn-primary" id="zipBtn" disabled>Download all transcripts (ZIP)</button>
           <button type="button" class="btn btn-danger" id="clearBtn">Clear all student data</button>
         </div>
-        <p class="help">The ZIP holds your corrected transcripts plus an <em>originals</em> folder with the untouched machine transcripts. Clearing removes every video, transcript and edit from this browser.</p>
+        <p class="help">The ZIP holds your corrected transcripts, an <em>originals</em> folder with the untouched machine transcripts, and, for graded students, a <em>feedback</em> folder and a grades spreadsheet. Clearing removes every video, transcript, edit and grade from this browser. Your answer key is kept.</p>
       </section>
     </div>
 
@@ -130,7 +159,7 @@
         <div id="viewerEmpty" class="viewer-empty">
           <p class="eyebrow-dark">Step 3</p>
           <h2 id="viewerTitle">Review a transcript</h2>
-          <p>Choose a finished submission from the queue. Click any timestamp to replay that moment of the original video. Type in any line to correct it; the machine transcript is preserved separately.</p>
+          <p>Choose a finished submission from the queue. Click any timestamp to replay that moment of the original video. Type in any line to correct it; the machine transcript is preserved separately. Open the <strong>Grade</strong> tab to score it against your answer key.</p>
         </div>
 
         <div id="viewerBody" hidden>
@@ -151,6 +180,7 @@
           <div class="viewtabs" role="group" aria-label="Which version to show">
             <button type="button" class="tab" id="viewEdit" aria-pressed="true">Instructor version (editable)</button>
             <button type="button" class="tab" id="viewOrig" aria-pressed="false">Original machine transcript</button>
+            <button type="button" class="tab" id="viewGrade" aria-pressed="false">Grade</button>
           </div>
 
           <div class="player" id="player" hidden>
@@ -167,6 +197,7 @@
           </div>
 
           <ol class="segments" id="segments" aria-label="Transcript lines"></ol>
+          <div id="gradeView" class="gradeview" hidden></div>
         </div>
       </section>
     </div>
