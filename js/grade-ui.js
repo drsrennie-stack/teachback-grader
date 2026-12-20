@@ -182,7 +182,7 @@ export function renderGrade(sub, host) {
   host.appendChild(pick);
   $('gQuestion').addEventListener('change', (e) => {
     const nq = key.questions.find((x) => x.code === e.target.value) || null;
-    const keep = { notes: g.notes, zero: g.zero, overall: g.overall, overallEdited: g.overallEdited, replies: g.replies, showPts: g.showPts, showAnswer: g.showAnswer, draw: g.draw };
+    const keep = { notes: g.notes, zero: g.zero, overall: g.overall, overallEdited: g.overallEdited, replies: g.replies, showPts: g.showPts, showAnswer: g.showAnswer, showGuide: g.showGuide, draw: g.draw };
     sub.grade = Object.assign(freshGrade(nq, key.rubric), keep, { detected: false });
     renderGrade(sub, host);
   });
@@ -267,7 +267,8 @@ export function renderGrade(sub, host) {
     <p class="help" id="gOverallHelp">${g.overallEdited ? '' : 'Written from your marks and replies: what went well, where points were lost, what needs the most attention. Type to change it.'}</p>
     ${g.overallEdited ? '<button type="button" class="linkbtn" id="gOverallReset">Rewrite it from the marks and replies</button>' : ''}</div>
     <div class="field check"><input type="checkbox" id="gShowPts"${g.showPts ? ' checked' : ''}><label for="gShowPts">List each key point in the student's feedback</label></div>
-    <div class="field check"><input type="checkbox" id="gShowAns"${g.showAnswer === true ? ' checked' : ''}><label for="gShowAns">End the feedback with what a full-credit Teach-Back looks like, section by section</label></div>
+    <div class="field check"><input type="checkbox" id="gShowGuide"${g.showGuide !== false ? ' checked' : ''}><label for="gShowGuide">End the feedback with what earns full credit, in general terms (no answers given)</label></div>
+    <div class="field check"><input type="checkbox" id="gShowAns"${g.showAnswer === true ? ' checked' : ''}><label for="gShowAns">Also include the full answer, section by section (gives away the key; best after every section's due date)</label></div>
     <div class="g-actions">
       <button type="button" class="btn btn-primary" id="gCopy">Copy for SpeedGrader</button>
       <button type="button" class="btn" id="gPdf">Download PDF feedback</button>
@@ -285,6 +286,7 @@ export function renderGrade(sub, host) {
   ov.addEventListener('input', () => { grow(ov); g.overall = ov.value; if (!g.overallEdited) { g.overallEdited = true; const h = $('gOverallHelp'); if (h) h.textContent = 'You changed this comment. It no longer updates from your marks.'; } ctx.save(sub); });
   const ovr = $('gOverallReset');
   if (ovr) ovr.addEventListener('click', () => { g.overallEdited = false; g.overall = ''; renderGrade(sub, host); $('gOverall').focus(); });
+  $('gShowGuide').addEventListener('change', (e) => { g.showGuide = e.target.checked; ctx.save(sub); });
   $('gShowAns').addEventListener('change', (e) => { g.showAnswer = e.target.checked; ctx.save(sub); });
   $('gShowPts').addEventListener('change', (e) => { g.showPts = e.target.checked; renderGrade(sub, host); });
   $('gCopy').addEventListener('click', async () => {

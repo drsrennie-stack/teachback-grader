@@ -168,7 +168,7 @@ export function freshGrade(q, rubric) {
   return {
     code: q ? q.code : '', mark: q ? q.points.map(() => null) : [], manual: q ? q.points.map(() => false) : [],
     errs: [], draw: 'all', zero: rubric.zeroRules.map(() => false), cmt: [null, null, null, null], cmtEdited: [false, false, false, false],
-    overall: '', overallAuto: '', overallEdited: false, replies: {}, showAnswer: false, notes: [], showPts: true, total: null,
+    overall: '', overallAuto: '', overallEdited: false, replies: {}, showAnswer: false, showGuide: true, notes: [], showPts: true, total: null,
   };
 }
 export const val = (m) => (m === 'y' || m === 'auto' ? 1 : m === 'h' ? 0.5 : 0);
@@ -342,6 +342,29 @@ export function fullCredit(q, rubric, items) {
   return out;
 }
 
+/** Same structure as fullCredit, but general: how many ideas each section needs, what the student got, topic hints only. */
+export function creditGuide(q, g, rubric, items) {
+  const names = rubric.sections[q.part] || rubric.sections.Lecture;
+  const W = rubric.points;
+  const out = [];
+  for (let r = 0; r < 4; r++) {
+    if (!W[r]) continue;
+    const head = names[r] + ' (' + W[r] + ' points)';
+    if (r === 3) { out.push({ head, text: 'Draw on the whiteboard the whole time you teach. Build the diagram step by step as you explain, so the drawing and your words tell the same story.' }); continue; }
+    const list = items[r] || [];
+    if (!list.length) { out.push({ head, text: 'To earn every point, ' + TIPS[r] + '.' }); continue; }
+    const got = list.filter((n) => val(g.mark[n]) === 1).length, part = list.filter((n) => g.mark[n] === 'h').length;
+    const need = list.length === 1 ? 'one key idea' : list.length + ' key ideas';
+    let t = 'A full-credit answer covers ' + need + ' here' + (r === 1 && list.length > 1 ? ', explained in order' : '') + (r === 2 ? ', worked through to the end with no incorrect statements' : '') + '. ';
+    t += got === list.length ? (list.length === 1 ? 'You covered it.' : 'You covered all of them.') : 'You covered ' + got + ' of ' + list.length + (part ? ' fully and started ' + part + ' more' : '') + '.';
+    const topics = list.filter((n) => val(g.mark[n]) < 1).map((n) => { const x = q.points[n].text, i = x.indexOf(':'); return i > 0 && i < 45 ? x.slice(0, i).trim() : null; }).filter(Boolean);
+    if (topics.length) t += ' Go back over: ' + topics.join('; ') + '.';
+    if (got < list.length) t += ' To earn every point, ' + TIPS[r] + '.';
+    out.push({ head, text: t });
+  }
+  return out;
+}
+
 /* ---------- feedback report ---------- */
 export function report(q, g, rubric) {
   const { sc, items, total, max } = scores(q, g, rubric);
@@ -353,7 +376,7 @@ export function report(q, g, rubric) {
     const cmt = g.cmtEdited[r] ? g.cmt[r] : autoComment(q, g, r, items[r] || []);
     return { name, pts: sc[r], max: rubric.points[r], lines, cmt: (cmt || '').trim() };
   });
-  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, fullCredit: g.showAnswer !== true ? [] : fullCredit(q, rubric, items), overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
+  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, fullCredit: g.showAnswer === true ? fullCredit(q, rubric, items) : [], guide: g.showGuide === false ? [] : creditGuide(q, g, rubric, items), overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
 }
 const SYM = { y: '✓', h: '½', n: '✗' };
 export function reportText(R) {
@@ -365,6 +388,7 @@ export function reportText(R) {
     if (s.cmt) t += '  Comment: ' + s.cmt + '\n';
   });
   if (R.overall) t += '\n' + R.overall + '\n';
+  if (R.guide && R.guide.length) t += '\nWhat earns full credit\n' + R.guide.map((x) => '\n' + x.head + '\n' + x.text + '\n').join('');
   if (R.fullCredit && R.fullCredit.length) t += '\nWhat a full-credit Teach-Back looks like\n' + R.fullCredit.map((x) => '\n' + x.head + '\n' + x.text + '\n').join('');
   return t + (R.signature ? '\n' + R.signature : '');
 }
@@ -418,6 +442,7 @@ export async function reportPDF(R, course) {
     if (s.cmt) { y += 2; para('Comment: ' + s.cmt, 10.5, 'normal'); }
   });
   if (R.overall) { y += 4; R.overall.split(/\n\s*\n/).forEach((p) => { y += 8; para(p, 11, 'normal'); }); }
+  if (R.guide && R.guide.length) { y += 14; para('What earns full credit', 12, 'bold'); R.guide.forEach((x) => { y += 6; para(x.head, 10.5, 'bold'); para(x.text, 10.5, 'normal'); }); }
   if (R.fullCredit && R.fullCredit.length) { y += 14; para('What a full-credit Teach-Back looks like', 12, 'bold'); R.fullCredit.forEach((x) => { y += 6; para(x.head, 10.5, 'bold'); para(x.text, 10.5, 'normal'); }); }
   if (R.signature) { y += 14; para(R.signature, 11, 'bold'); }
   return doc.output('blob');
