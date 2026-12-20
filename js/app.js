@@ -196,9 +196,10 @@ function runInWorker(sub, samples) {
 /* ---------------- queue ---------------- */
 async function addFiles(list) {
   const accepted = [];
+  const skipped = [];
   for (const f of list) {
     const okType = /^(video|audio)\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|m4a|mp3|wav|ogg|oga|flac|aac|3gp|avi|wmv)$/i.test(f.name);
-    if (!okType) { toast(`${f.name} is not a video or audio file, so it was skipped.`); continue; }
+    if (!okType) { skipped.push(f.name); continue; }
     const sub = {
       id: uid(), name: f.name, size: f.size, type: f.type, addedAt: Date.now(),
       status: 'queued', stageText: 'Waiting in queue', progress: 0, error: '',
@@ -215,8 +216,10 @@ async function addFiles(list) {
     await save(sub, true);
   }
   renderQueue();
+  const skipNote = skipped.length ? ` ${skipped.length === 1 ? `${skipped[0]} was` : `${skipped.length} files that are not video or audio (such as whiteboard PDFs) were`} skipped.` : '';
+  if (!accepted.length && skipNote) toast(skipNote.trim());
   if (accepted.length) {
-    toast(`${accepted.length} submission${accepted.length === 1 ? '' : 's'} added.`);
+    toast(`${accepted.length} submission${accepted.length === 1 ? '' : 's'} added.${skipNote}`);
     if (!running) startQueue();
   }
 }
