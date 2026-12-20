@@ -182,7 +182,7 @@ export function renderGrade(sub, host) {
   host.appendChild(pick);
   $('gQuestion').addEventListener('change', (e) => {
     const nq = key.questions.find((x) => x.code === e.target.value) || null;
-    const keep = { notes: g.notes, zero: g.zero, overall: g.overall, overallEdited: g.overallEdited, replies: g.replies, showPts: g.showPts, draw: g.draw };
+    const keep = { notes: g.notes, zero: g.zero, overall: g.overall, overallEdited: g.overallEdited, replies: g.replies, showPts: g.showPts, showAnswer: g.showAnswer, draw: g.draw };
     sub.grade = Object.assign(freshGrade(nq, key.rubric), keep, { detected: false });
     renderGrade(sub, host);
   });
@@ -267,6 +267,7 @@ export function renderGrade(sub, host) {
     <p class="help" id="gOverallHelp">${g.overallEdited ? '' : 'Written from your marks and replies: what went well, where points were lost, what needs the most attention. Type to change it.'}</p>
     ${g.overallEdited ? '<button type="button" class="linkbtn" id="gOverallReset">Rewrite it from the marks and replies</button>' : ''}</div>
     <div class="field check"><input type="checkbox" id="gShowPts"${g.showPts ? ' checked' : ''}><label for="gShowPts">List each key point in the student's feedback</label></div>
+    <div class="field check"><input type="checkbox" id="gShowAns"${g.showAnswer !== false ? ' checked' : ''}><label for="gShowAns">End the feedback with what a full-credit answer includes (every key point, in order)</label></div>
     <div class="g-actions">
       <button type="button" class="btn btn-primary" id="gCopy">Copy for SpeedGrader</button>
       <button type="button" class="btn" id="gPdf">Download PDF feedback</button>
@@ -284,6 +285,7 @@ export function renderGrade(sub, host) {
   ov.addEventListener('input', () => { grow(ov); g.overall = ov.value; if (!g.overallEdited) { g.overallEdited = true; const h = $('gOverallHelp'); if (h) h.textContent = 'You changed this comment. It no longer updates from your marks.'; } ctx.save(sub); });
   const ovr = $('gOverallReset');
   if (ovr) ovr.addEventListener('click', () => { g.overallEdited = false; g.overall = ''; renderGrade(sub, host); $('gOverall').focus(); });
+  $('gShowAns').addEventListener('change', (e) => { g.showAnswer = e.target.checked; ctx.save(sub); });
   $('gShowPts').addEventListener('change', (e) => { g.showPts = e.target.checked; renderGrade(sub, host); });
   $('gCopy').addEventListener('click', async () => {
     const ok = await ctx.copyText(reportText(report(q, g, key.rubric)));

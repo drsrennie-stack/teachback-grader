@@ -168,7 +168,7 @@ export function freshGrade(q, rubric) {
   return {
     code: q ? q.code : '', mark: q ? q.points.map(() => null) : [], manual: q ? q.points.map(() => false) : [],
     errs: [], draw: 'all', zero: rubric.zeroRules.map(() => false), cmt: [null, null, null, null], cmtEdited: [false, false, false, false],
-    overall: '', overallAuto: '', overallEdited: false, replies: {}, notes: [], showPts: true, total: null,
+    overall: '', overallAuto: '', overallEdited: false, replies: {}, showAnswer: true, notes: [], showPts: true, total: null,
   };
 }
 export const val = (m) => (m === 'y' || m === 'auto' ? 1 : m === 'h' ? 0.5 : 0);
@@ -320,7 +320,7 @@ export function report(q, g, rubric) {
     const cmt = g.cmtEdited[r] ? g.cmt[r] : autoComment(q, g, r, items[r] || []);
     return { name, pts: sc[r], max: rubric.points[r], lines, cmt: (cmt || '').trim() };
   });
-  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
+  return { title: q.part + ' Teach-Back (' + q.code + ')', unit: q.unit, q: q.question, total, max, zero: g.zero.some(Boolean) ? rubric.zeroRules.filter((z, i) => g.zero[i]) : [], secs, fullCredit: g.showAnswer === false ? [] : q.points.map((p) => p.text.replace(/\.$/, '')).concat(rubric.points[3] > 0 ? ['Teach it while drawing on the whiteboard the whole time'] : []), overall: ((g.overallEdited || (g.overall && g.overallAuto == null) ? g.overall : g.overallAuto) || '').trim(), signature: rubric.signature || '' };
 }
 const SYM = { y: '✓', h: '½', n: '✗' };
 export function reportText(R) {
@@ -332,6 +332,7 @@ export function reportText(R) {
     if (s.cmt) t += '  Comment: ' + s.cmt + '\n';
   });
   if (R.overall) t += '\n' + R.overall + '\n';
+  if (R.fullCredit && R.fullCredit.length) t += '\nWhat a full-credit answer includes:\n' + R.fullCredit.map((x, i) => '  ' + (i + 1) + '. ' + x + '\n').join('');
   return t + (R.signature ? '\n' + R.signature : '');
 }
 
@@ -384,6 +385,7 @@ export async function reportPDF(R, course) {
     if (s.cmt) { y += 2; para('Comment: ' + s.cmt, 10.5, 'normal'); }
   });
   if (R.overall) { y += 4; R.overall.split(/\n\s*\n/).forEach((p) => { y += 8; para(p, 11, 'normal'); }); }
+  if (R.fullCredit && R.fullCredit.length) { y += 14; para('What a full-credit answer includes:', 11, 'bold'); R.fullCredit.forEach((x, i) => { y += 2; para((i + 1) + '. ' + x, 10.5, 'normal', 14); }); }
   if (R.signature) { y += 14; para(R.signature, 11, 'bold'); }
   return doc.output('blob');
 }
